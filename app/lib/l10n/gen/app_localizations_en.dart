@@ -1918,10 +1918,10 @@ class L10nEn extends L10n {
   String get agentBackendGroup => 'Agent engine';
 
   @override
-  String get agentBackendDsh => 'DSH';
+  String get agentBackendDsh => 'Ibiyer Harness';
 
   @override
-  String get agentBackendDshSubtitle => 'Built into DSH Go';
+  String get agentBackendDshSubtitle => 'Built into Ibiyer Harness';
 
   @override
   String get agentBackendDetecting => 'Looking for agents on this host…';

@@ -1839,10 +1839,10 @@ class L10nKo extends L10n {
   String get agentBackendGroup => '에이전트 엔진';
 
   @override
-  String get agentBackendDsh => 'DSH';
+  String get agentBackendDsh => 'Ibiyer Harness';
 
   @override
-  String get agentBackendDshSubtitle => 'DSH Go 기본 내장';
+  String get agentBackendDshSubtitle => 'Ibiyer Harness 기본 내장';
 
   @override
   String get agentBackendDetecting => '이 호스트에서 에이전트를 찾는 중…';

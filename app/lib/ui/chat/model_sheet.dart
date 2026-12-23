@@ -25,9 +25,8 @@ import '../common/smooth_size.dart';
 import '../common/text_scramble.dart';
 import '../common/read_list_status.dart';
 import '../common/ui_trace.dart';
-import '../onboarding/api_key_page.dart';
-import '../providers/provider_form_page.dart';
 import '../providers/providers_page.dart';
+import '../providers/vip_gateway_page.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'composer.dart';
@@ -1153,18 +1152,12 @@ class _EmptyCatalog extends StatelessWidget {
       return EmptyView(
         padding: _emptyPadding,
         icon: AppIcons.apiKey,
-        title: l10n.viewModelKeyRequired,
-        message: l10n.viewModelProvidersHint,
-        action: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FilledButton(
-              onPressed: () => push(const ApiKeyPage(onboarding: false)),
-              child: Text(l10n.viewModelEnterKey),
-            ),
-            const SizedBox(height: 4),
-            TextButton(onPressed: () => push(const ProviderFormPage()), child: Text(l10n.viewModelAddProvider)),
-          ],
+        title: '连接 Rongsunai',
+        message: '默认使用 api.rongsunai.com 的模型，只需要填写这个账号的 API Key。',
+        action: FilledButton(
+          key: const ValueKey('model-rongsunai-key'),
+          onPressed: () => push(const VipGatewayPage()),
+          child: const Text('填写 Rongsunai API Key'),
         ),
       );
     }

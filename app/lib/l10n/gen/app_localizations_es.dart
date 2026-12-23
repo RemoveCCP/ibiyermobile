@@ -1944,10 +1944,10 @@ class L10nEs extends L10n {
   String get agentBackendGroup => 'Motor de agentes';
 
   @override
-  String get agentBackendDsh => 'DSH';
+  String get agentBackendDsh => 'Ibiyer Harness';
 
   @override
-  String get agentBackendDshSubtitle => 'Integrado en DSH Go';
+  String get agentBackendDshSubtitle => 'Integrado en Ibiyer Harness';
 
   @override
   String get agentBackendDetecting => 'Buscando agentes en este host…';

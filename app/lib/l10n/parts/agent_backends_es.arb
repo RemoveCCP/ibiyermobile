@@ -1,7 +1,7 @@
 {
   "agentBackendGroup": "Motor de agentes",
-  "agentBackendDsh": "DSH",
-  "agentBackendDshSubtitle": "Integrado en DSH Go",
+  "agentBackendDsh": "Ibiyer Harness",
+  "agentBackendDshSubtitle": "Integrado en Ibiyer Harness",
   "agentBackendDetecting": "Buscando agentes en este host…",
   "agentBackendReady": "Listo",
   "agentBackendNeedsLogin": "Requiere inicio de sesión",

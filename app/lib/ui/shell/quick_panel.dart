@@ -119,7 +119,11 @@ class QuickPanel extends ConsumerWidget {
                 child: ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   children: [
-                    for (final destination in items) _Row(destination: destination, onTap: () => onOpen(destination)),
+                    // All Features' hub is not part of the Ibiyer Harness phone
+                    // UI; keep the other configured quick destinations.
+                    for (final destination in items)
+                      if (destination != DrawerDestination.features)
+                        _Row(destination: destination, onTap: () => onOpen(destination)),
                     ...nativeQuickPanelEntries(context, ref, onClose: onClose),
                   ],
                 ),

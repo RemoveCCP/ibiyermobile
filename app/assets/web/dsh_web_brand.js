@@ -33,6 +33,7 @@
   var HOST_CLASS = /_(brandMark|brandName|railMark|fishHitbox)(?=\s|$)/;
   var BRAND_SELECTOR = '[class*="_brandMark"], [class*="_brandName"], [class*="_railMark"], [class*="_fishHitbox"]';
   var NOTICE_CLASS = 't1T8VW_copy'; // WelcomeNotice's copy container in rc.4.
+  var NOTICE_OVERLAY_SELECTOR = '[class*="jLrgrW_overlay"]'; // OnboardingModal in rc.4.
   var SKIP = {
     SCRIPT: true, STYLE: true, NOSCRIPT: true, TEMPLATE: true,
     TEXTAREA: true, INPUT: true, SELECT: true, OPTION: true,
@@ -109,6 +110,20 @@
     }
     if (title.indexOf(FROM) < 0) return;
     document.title = title.split(FROM).join(config.title || config.name);
+  }
+
+  // Ibiyer's phone build omits the stock "preview build" notice entirely:
+  // its text was re-branded before, but the overlay still interrupts Oh Story
+  // and the first chat. Hide only the overlay that owns the WelcomeNotice copy;
+  // other dialogs and modals stay untouched.
+  function hideWelcomeNotice() {
+    var overlays = document.querySelectorAll(NOTICE_OVERLAY_SELECTOR);
+    for (var i = 0; i < overlays.length; i++) {
+      var overlay = overlays[i];
+      if (!overlay || !overlay.querySelector) continue;
+      if (!overlay.querySelector('.' + NOTICE_CLASS)) continue;
+      if (overlay.style.display !== 'none') overlay.style.setProperty('display', 'none', 'important');
+    }
   }
 
   function isSkipped(el) {
@@ -208,6 +223,7 @@
         // React may rewrite a style it owns (the slot anchor's display:
         // contents): put the stock node back behind our mark.
         if (!dirty && brandAncestor(m.target)) dirty = true;
+        hideWelcomeNotice();
       } else if (m.type === 'childList') {
         if (!dirty && brandTouched(m.target)) dirty = true;
         for (var j = 0; j < m.addedNodes.length; j++) {
@@ -222,6 +238,7 @@
         }
       }
     }
+    hideWelcomeNotice();
     if (dirty) applyBrand();
   }
 
@@ -230,6 +247,7 @@
     if (installed) return;
     installed = true;
     applyBrand();
+    hideWelcomeNotice();
     walkNotices(document.body);
     applyTitle();
     if (document.body) {
@@ -254,6 +272,7 @@
   window.__dshAppBrand = {
     apply: function () {
       applyBrand();
+      hideWelcomeNotice();
       applyTitle();
     },
   };

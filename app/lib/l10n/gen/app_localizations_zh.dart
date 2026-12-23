@@ -1839,10 +1839,10 @@ class L10nZh extends L10n {
   String get agentBackendGroup => 'Agent 引擎';
 
   @override
-  String get agentBackendDsh => 'DSH';
+  String get agentBackendDsh => 'Ibiyer Harness';
 
   @override
-  String get agentBackendDshSubtitle => 'DSH Go 自带';
+  String get agentBackendDshSubtitle => 'Ibiyer Harness 自带';
 
   @override
   String get agentBackendDetecting => '正在检测这台主机上的 Agent…';

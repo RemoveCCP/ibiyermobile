@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
@@ -10,7 +11,7 @@ import '../../state/account_state.dart';
 import '../../state/onboarding_state.dart';
 import '../account/account_widgets.dart';
 import '../common/progress_halo.dart';
-import '../providers/provider_form_page.dart';
+import '../providers/vip_gateway_page.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'api_key_page.dart';
@@ -78,27 +79,28 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     super.dispose();
   }
 
-  /// Set up beside an unpack (first run on this phone).
-  bool get _besideUnpack => OnboardingProgress.maybeOf(context)?.runtime ?? false;
-
   /// Where the runtime stands, when the app has heard from it. Not asked for
   /// otherwise: reading it would start listening to the native side, which
   /// the page alone has no reason to do (the account controller holds back
   /// the same way).
   SetupRuntime? get _runtime => ref.exists(localRuntimeProvider) ? ref.read(setupRuntimeProvider) : null;
 
+  /// Account sign-in happens on api.rongsunai.com itself. The app cannot mint
+  /// an engine credential from that website session; after signing in there
+  /// the user returns and connects with the account's API Key.
   Future<void> _signIn() async {
-    final runtime = _runtime;
-    if (runtime == SetupRuntime.unpacking || (_besideUnpack && runtime == SetupRuntime.absent)) {
-      ref.read(accountProvider.notifier).dismissFailure();
-      setState(() => _awaitingRuntime = true);
-      return;
-    }
-    if (_besideUnpack && runtime == SetupRuntime.failed) {
-      _showUnpackFailure();
-      return;
-    }
-    await ref.read(accountProvider.notifier).signIn(brightness: Theme.of(context).brightness);
+    await launchUrl(
+      Uri.parse('https://api.rongsunai.com/login'),
+      mode: LaunchMode.externalApplication,
+    ).catchError((_) => false);
+  }
+
+  Future<void> _openRongsunaiKey() async {
+    ref.read(accountProvider.notifier).dismissFailure();
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const VipGatewayPage()));
+    if (!mounted) return;
+    await ref.read(onboardingPrefsProvider.notifier).setKeySkipped(true);
+    widget.onDone();
   }
 
   void _showUnpackFailure() =>
@@ -160,15 +162,6 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     widget.onDone();
   }
 
-  /// The add-provider form over this step; the engine is already starting.
-  Future<void> _otherProvider() async {
-    ref.read(accountProvider.notifier).dismissFailure();
-    final id = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const ProviderFormPage()));
-    if (id == null || !mounted) return;
-    await ref.read(onboardingPrefsProvider.notifier).setKeySkipped(true);
-    widget.onDone();
-  }
-
   @override
   Widget build(BuildContext context) {
     ref.listen(accountProvider.select((s) => s.signedIn), (prev, signedIn) {
@@ -188,15 +181,10 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     } else if (_succeeded || state.signingIn) {
       page = _SigningIn(key: const ValueKey('signing'), state: state, succeeded: _succeeded);
     } else {
-      page = _Choose(
-        key: const ValueKey('choose'),
-        state: state,
-        onSignIn: _signIn,
-        onApiKey: () {
-          ref.read(accountProvider.notifier).dismissFailure();
-          setState(() => _keyEntry = true);
-        },
-        onOther: _otherProvider,
+        page = _Choose(
+          key: const ValueKey('choose'),
+          onSignIn: _signIn,
+        onApiKey: _openRongsunaiKey,
         onSkip: _skip,
       );
     }
@@ -225,17 +213,13 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
 class _Choose extends StatelessWidget {
   const _Choose({
     super.key,
-    required this.state,
     required this.onSignIn,
     required this.onApiKey,
-    required this.onOther,
     required this.onSkip,
   });
 
-  final AccountState state;
   final VoidCallback onSignIn;
   final VoidCallback onApiKey;
-  final VoidCallback onOther;
   final VoidCallback onSkip;
 
   @override
@@ -243,48 +227,32 @@ class _Choose extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final colors = DshColors.of(context);
-    final unsupported = state.phase == AccountPhase.unsupported;
     return OnboardingScaffold(
       children: [
         const Spacer(),
         OnboardingHeader(
           icon: AppIcons.account,
-          title: l10n.shellConnectDeepSeek,
-          message: l10n.shellConnectDeepSeekMessage,
+          title: '连接 Rongsunai',
+          message: '用 api.rongsunai.com 的账号登录。登录后在控制台复制 API Key，回到 App 填写即可开始。',
         ),
         const SizedBox(height: 28),
-        const AccountFacts(),
-        if (state.failure case final failure?) ...[const SizedBox(height: 16), SignInFailureCard(failure: failure)],
+        const Column(
+          children: [
+            OnboardingFact(icon: AppIcons.browser, text: '在浏览器中登录 Rongsunai 账号'),
+            OnboardingFact(icon: AppIcons.apiKey, text: '登录后使用账号的 API Key 连接模型'),
+            OnboardingFact(icon: AppIcons.lock, text: 'API Key 只保存在本机引擎凭据库'),
+          ],
+        ),
         const Spacer(flex: 2),
         const SizedBox(height: 24),
-        if (unsupported)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              l10n.shellAccountSignInUnsupported,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(color: colors.warning),
-            ),
-          )
-        else ...[
-          FilledButton(onPressed: onSignIn, child: Text(l10n.shellSignInDeepSeek)),
-          const SizedBox(height: 10),
-        ],
-        OutlinedButton(onPressed: onApiKey, child: Text(l10n.shellUseApiKey)),
+        FilledButton(onPressed: onSignIn, child: const Text('用 Rongsunai 账号登录')),
+        const SizedBox(height: 10),
+        OutlinedButton(onPressed: onApiKey, child: const Text('使用 API Key')),
         const SizedBox(height: 6),
-        // Two equal halves: the quieter ways on.
-        Row(
-          children: [
-            for (final (label, onTap) in [(l10n.shellOtherProviders, onOther), (l10n.shellSetUpLater, onSkip)])
-              Expanded(
-                child: TextButton(
-                  onPressed: onTap,
-                  style: TextButton.styleFrom(foregroundColor: scheme.onSurfaceVariant),
-                  child: Text(label),
-                ),
-              ),
-          ],
+        TextButton(
+          onPressed: onSkip,
+          style: TextButton.styleFrom(foregroundColor: scheme.onSurfaceVariant),
+          child: Text(l10n.shellSetUpLater),
         ),
       ],
     );

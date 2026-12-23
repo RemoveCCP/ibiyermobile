@@ -119,17 +119,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     // The step bar counts first run's questions: where DSH runs, what to put
     // away, the look, what DSH Go should do, then the connection. A remote
     // host has only the first two.
-    final steps = !widget.chooseRuntime && !widget.beside
+    final steps = !widget.beside
         ? const <OnboardingStep>[]
-        : step == OnboardingStep.slim && !widget.beside
-        ? const [OnboardingStep.runtime, OnboardingStep.slim]
-        : const [
-            OnboardingStep.runtime,
-            OnboardingStep.slim,
-            OnboardingStep.appearance,
-            OnboardingStep.access,
-            OnboardingStep.apiKey,
-          ];
+        : const [OnboardingStep.slim, OnboardingStep.access, OnboardingStep.apiKey];
     final index = steps.indexOf(step);
     return OnboardingSwitcher(
       child: KeyedSubtree(

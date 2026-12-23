@@ -1,7 +1,7 @@
 {
   "agentBackendGroup": "エージェントエンジン",
-  "agentBackendDsh": "DSH",
-  "agentBackendDshSubtitle": "DSH Go 内蔵",
+  "agentBackendDsh": "Ibiyer Harness",
+  "agentBackendDshSubtitle": "Ibiyer Harness 内蔵",
   "agentBackendDetecting": "このホスト上のエージェントを検出中…",
   "agentBackendReady": "利用可能",
   "agentBackendNeedsLogin": "ログインが必要",

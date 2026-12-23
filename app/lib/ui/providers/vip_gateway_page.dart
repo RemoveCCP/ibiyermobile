@@ -1,4 +1,4 @@
-// VIP 网关: 输入榕晟 AI 网关地址与 API Key，经手机自身网络读取客户端模型目录，
+// 连接 Rongsunai: 只需填写 api.rongsunai.com 的 API Key，经手机自身网络读取客户端模型目录，
 // 再把可用的聊天模型写成当前引擎的普通 llm-pi-ai 渠道（不走 Ibiyer 引擎补丁）。
 
 import 'package:dsh_client/dsh_client.dart' hide SettingsSection;
@@ -16,7 +16,7 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'provider_widgets.dart' show FormFieldBlock, FormFieldGroup;
 
-const String _title = 'VIP 网关';
+const String _title = '连接 Rongsunai';
 
 class VipGatewayPage extends ConsumerStatefulWidget {
   const VipGatewayPage({super.key});
@@ -117,12 +117,12 @@ class _VipGatewayPageState extends ConsumerState<VipGatewayPage> {
       title: _title,
       children: [
         SettingsSection(
-          title: '榕晟 AI (rongsunai)',
+          title: 'Rongsunai · api.rongsunai.com',
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
               child: Text(
-                '连接 VIP 网关后，App 会读取网关的客户端模型目录，只把可用的聊天模型写入当前引擎的模型渠道。'
+                '使用默认的 api.rongsunai.com，只需填写这个账号的 API Key。App 会读取客户端模型目录，只把可用的聊天模型写入当前引擎的模型渠道。'
                 'API Key 仅保存到引擎凭据库，不会写入渠道设置。默认模型会设为 Kimi-K3.1-Pro（High），'
                 '不可用时依次回退到 DeepSeek-V4-Pro、DeepSeek-V4.1-flash、GLM-5.3-Flash；已有的 VIP 网关默认模型保持不变。',
                 style: noteStyle,
@@ -131,31 +131,13 @@ class _VipGatewayPageState extends ConsumerState<VipGatewayPage> {
           ],
         ),
         SettingsSection(
-          title: '连接信息',
+          title: 'API Key',
           children: [
             FormFieldGroup(
               children: [
                 FormFieldBlock(
-                  label: '网关地址',
-                  helper: '仅支持 HTTPS；本机调试可用 http://127.0.0.1:端口',
-                  child: TextField(
-                    key: const ValueKey('vip-gateway-origin'),
-                    controller: _origin,
-                    enabled: !_busy,
-                    keyboardType: TextInputType.url,
-                    autocorrect: false,
-                    enableSuggestions: true,
-                    textInputAction: TextInputAction.next,
-                    onChanged: (_) {
-                      _originEdited = true;
-                      _edited();
-                    },
-                    decoration: const InputDecoration(hintText: vipGatewayDefaultOrigin),
-                  ),
-                ),
-                FormFieldBlock(
                   label: 'API Key',
-                  helper: '只保存到当前引擎的凭据库，不写入模型渠道设置',
+                  helper: '默认服务 api.rongsunai.com；只保存到当前引擎的凭据库，不写入模型渠道设置',
                   child: TextField(
                     key: const ValueKey('vip-gateway-key'),
                     controller: _key,

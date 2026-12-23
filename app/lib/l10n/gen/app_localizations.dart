@@ -3496,13 +3496,13 @@ abstract class L10n {
   /// No description provided for @agentBackendDsh.
   ///
   /// In zh, this message translates to:
-  /// **'DSH'**
+  /// **'Ibiyer Harness'**
   String get agentBackendDsh;
 
   /// No description provided for @agentBackendDshSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'DSH Go 自带'**
+  /// **'Ibiyer Harness 自带'**
   String get agentBackendDshSubtitle;
 
   /// No description provided for @agentBackendDetecting.

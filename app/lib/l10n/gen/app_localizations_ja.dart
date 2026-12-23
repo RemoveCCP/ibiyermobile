@@ -1839,10 +1839,10 @@ class L10nJa extends L10n {
   String get agentBackendGroup => 'エージェントエンジン';
 
   @override
-  String get agentBackendDsh => 'DSH';
+  String get agentBackendDsh => 'Ibiyer Harness';
 
   @override
-  String get agentBackendDshSubtitle => 'DSH Go 内蔵';
+  String get agentBackendDshSubtitle => 'Ibiyer Harness 内蔵';
 
   @override
   String get agentBackendDetecting => 'このホスト上のエージェントを検出中…';

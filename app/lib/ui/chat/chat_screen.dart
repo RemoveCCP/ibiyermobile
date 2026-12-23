@@ -88,7 +88,6 @@ import '../../plugins/native/native_state.dart'
 import '../plugins/native/native_before_send_guard.dart';
 import '../plugins/native/native_composer_bar.dart';
 import '../plugins/native/native_dock_slot.dart';
-import '../plugins/native/native_empty_starters.dart';
 import '../plugins/native/native_taps.dart'
     show NativeAttachmentComposerHost, NativeBackendComposerHost, NativeComposerScope, runNativeAction;
 import '../plugins/seats/plugin_overlay_layer.dart';
@@ -2237,15 +2236,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                 if (failureCard) const EngineFailureCard(padding: EdgeInsets.fromLTRB(16, 0, 16, 20)),
                                 ChatEmptyState(
                                   connected: connected,
-                                  suggestions: ref.watch(settingsProvider.select((s) => s.chatSuggestions))
-                                      ? mergedEmptyStateSuggestions(
-                                          context,
-                                          ref,
-                                          defaults: defaultSuggestions,
-                                          backend: 'dsh',
-                                          sessionId: sessionId,
-                                        )
-                                      : const [],
+                                  // No suggestion cards on the Ibiyer Harness
+                                  // home; the composer hint still rotates.
+                                  suggestions: const [],
+                                  // No bottom whale mascot above the composer.
+                                  hero: const SizedBox.shrink(),
                                   tips: defaultTips(hidden: ref.watch(slimModeProvider.select((s) => s.hidden))),
                                   connecting: connAsync.isLoading,
                                   starting: starting,

@@ -2001,10 +2001,10 @@ class L10nRu extends L10n {
   String get agentBackendGroup => 'Движок агента';
 
   @override
-  String get agentBackendDsh => 'DSH';
+  String get agentBackendDsh => 'Ibiyer Harness';
 
   @override
-  String get agentBackendDshSubtitle => 'Встроен в DSH Go';
+  String get agentBackendDshSubtitle => 'Встроен в Ibiyer Harness';
 
   @override
   String get agentBackendDetecting => 'Поиск агентов на этом хосте…';

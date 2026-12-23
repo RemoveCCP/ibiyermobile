@@ -18,7 +18,6 @@ import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_state.dart';
 import '../../share_code/guest_fs.dart';
 import '../../state/android_features.dart';
-import '../../state/app_mode_state.dart';
 import '../../state/engine_control.dart';
 import '../../state/hosts_state.dart';
 import '../../state/notify_state.dart';
@@ -28,7 +27,6 @@ import '../../state/settings_state.dart';
 import '../../state/ui_mode_state.dart';
 import '../../ui_config/ui_skill.dart';
 import '../../usage/usage_stats.dart';
-import '../common/usage_privacy_notice.dart';
 import '../onboarding/onboarding_flow.dart';
 import '../onboarding/setup_progress.dart';
 import '../remote/remote_screen.dart';
@@ -74,9 +72,6 @@ OnboardingStep? initialOnboardingStep({
   final freshWelcome =
       needsRuntime && !prefs.localDeclined && prefs.setupStep == null && runtimeStepAsks(status) && !prefs.welcomeSeen;
   if (freshWelcome) return OnboardingStep.welcome;
-  if (!prefs.officialChannelsSeen && status.phase != RuntimePhase.installing) {
-    return OnboardingStep.officialChannels;
-  }
   // Only a first install (nothing older to upgrade) that was not given up for
   // a remote host.
   if (prefs.setupStep case final resume?
@@ -84,18 +79,20 @@ OnboardingStep? initialOnboardingStep({
     final connected = hasApiKey || hasCustomProvider || prefs.keySkipped;
     return switch (resume) {
       SetupStep.slim => OnboardingStep.slim,
-      SetupStep.appearance => OnboardingStep.appearance,
+      // The appearance picker is no longer part of this build's first run;
+      // an install interrupted on it resumes at the next real step.
+      SetupStep.appearance => OnboardingStep.access,
       SetupStep.access => OnboardingStep.access,
       SetupStep.connect when !connected => OnboardingStep.apiKey,
       _ => needsRuntime ? OnboardingStep.finishing : null,
     };
   }
   if (needsRuntime) {
-    // An install that was running when the app went away carries on.
-    if (status.phase == RuntimePhase.installing) return OnboardingStep.runtime;
     // Runs without it (also after leaving a failed upgrade for a remote host).
     if (prefs.localDeclined) return null;
-    return OnboardingStep.runtime;
+    // No runtime-choice screen: set the on-device runtime up silently and
+    // continue at the first remaining setup step.
+    return OnboardingStep.slim;
   }
   if (!hasApiKey && !hasCustomProvider && !prefs.keySkipped) return OnboardingStep.apiKey;
   return null;
@@ -239,23 +236,24 @@ class _RootGateState extends ConsumerState<RootGate> {
   void _chooseLocal() {
     _observeSetup(UsageOperation.onboardingLocal);
     _beside = true;
+    _chooseRuntime = false;
     unawaited(_prefs.setSetupStep(SetupStep.slim));
     _startUnpack();
     _goTo(OnboardingStep.slim);
-    unawaited(showUsagePrivacyNotice(context, platform: ref.read(operatingSystemProvider)));
   }
 
   /// Past 要精简一点吗: on with the setup beside the unpack, or home from a
   /// remote host.
   void _afterSlim() {
     if (!_beside) return _goTo(null);
-    unawaited(_prefs.setSetupStep(SetupStep.appearance));
-    _goTo(OnboardingStep.appearance);
+    // The appearance picker and the runtime-choice/privacy screens are not
+    // shown in this build. Keep the default look and go straight to Access.
+    unawaited(_prefs.setSetupStep(SetupStep.access));
+    _goTo(OnboardingStep.access);
   }
 
   void _afterAppearance() {
-    unawaited(_prefs.setSetupStep(SetupStep.access));
-    _goTo(OnboardingStep.access);
+    _afterSlim();
   }
 
   void _afterAccess() {
@@ -319,22 +317,6 @@ class _RootGateState extends ConsumerState<RootGate> {
     _goTo(fromChoice ? OnboardingStep.slim : null);
   }
 
-  /// 「和角色聊天」: 酒馆 talks to the model itself, so it needs neither the
-  /// runtime nor a key before the first message (it asks then). The app runs
-  /// without the runtime, as on a remote host, until 工作 installs it; every
-  /// launch opens in 酒馆 until the person picks another mode.
-  void _chooseTavern() {
-    _observeSetup(UsageOperation.onboardingTavern);
-    if (_beside) _leaveBeside();
-    unawaited(ref.read(appModeProvider.notifier).setStartup(AppMode.tavern));
-    unawaited(_prefs.setLocalDeclined(true));
-    // Parity with local & remote paths: create channels early so Android 13+
-    // asks about notifications before the first reply arrives.
-    unawaited(ref.read(notifyChannelProvider).status().then<void>((_) {}, onError: (_) {}));
-    _autoStartDone = true;
-    _goTo(null);
-  }
-
   /// Writes the diagnostics snapshot once per engine run, after the frame that saw it.
   /// Widget tests have no rootfs and must not leave diagnostics timeouts behind.
   void _publishDiagnostics() {
@@ -362,19 +344,34 @@ class _RootGateState extends ConsumerState<RootGate> {
   /// an unpack that died with the process starts again (from scratch, as
   /// Android always does); one that is done gets the engine going.
   void _resumeBeside(SetupStep? saved, RuntimeStatus status) {
-    if (saved == null) return;
-    _beside = switch (_step) {
+    final beside = switch (_step) {
       OnboardingStep.slim ||
-      OnboardingStep.appearance ||
       OnboardingStep.access ||
       OnboardingStep.apiKey ||
       OnboardingStep.finishing => true,
       _ => false,
     };
+    if (!beside) {
+      if (saved != null) {
+        _beside = false;
+        unawaited(_prefs.setSetupStep(null));
+      }
+      return;
+    }
+    _beside = true;
+    // A fresh/returning install that now lands directly on a setup step gets
+    // the matching persisted step, so a kill/restart still resumes beside the
+    // silently-started unpack.
+    final resumed = saved ??
+        switch (_step) {
+          OnboardingStep.access => SetupStep.access,
+          OnboardingStep.apiKey => SetupStep.connect,
+          OnboardingStep.finishing => SetupStep.finishing,
+          _ => SetupStep.slim,
+        };
+    if (saved == null) unawaited(_prefs.setSetupStep(resumed));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      // First run is over (finished while away, or a remote host instead).
-      if (!_beside) return unawaited(_prefs.setSetupStep(null));
       switch (setupRuntimeOf(status)) {
         case SetupRuntime.absent:
           _startUnpack();
@@ -473,9 +470,9 @@ class _RootGateState extends ConsumerState<RootGate> {
       if (!_decided) {
         _decided = true;
         _step = pendingStep;
-        _chooseRuntime = !isDesktop && runtimeStepAsks(runtimeStatus!);
-        // The choice shows what installing costs: read it before it opens.
-        if (_chooseRuntime && _step != null) ref.read(localFootprintProvider);
+        // This build always sets the phone up as the local runtime; no
+        // Runtime-choice sheet is offered.
+        _chooseRuntime = false;
         if (!isDesktop && _step != OnboardingStep.officialChannels) {
           _resumeBeside(onboardingPrefs!.setupStep, runtimeStatus!);
         }
@@ -484,10 +481,10 @@ class _RootGateState extends ConsumerState<RootGate> {
       if (_step case final step?) {
         child = OnboardingFlow(
           step: step,
-          chooseRuntime: _chooseRuntime,
+          chooseRuntime: false,
           beside: _beside,
-          onLocal: _chooseRuntime ? _chooseLocal : null,
-          onTavern: _chooseRuntime ? _chooseTavern : null,
+          onLocal: null,
+          onTavern: null,
           onSlimDone: _afterSlim,
           onAppearanceDone: _afterAppearance,
           onAccessDone: _afterAccess,
@@ -495,9 +492,10 @@ class _RootGateState extends ConsumerState<RootGate> {
           onRemote: _useRemote,
           onWelcomeDone: () {
             unawaited(ref.read(onboardingPrefsProvider.notifier).markWelcomeSeen());
-            _chooseRuntime = runtimeStepAsks(ref.read(localRuntimeProvider).status);
-            final seen = ref.read(onboardingPrefsProvider).officialChannelsSeen;
-            _goTo(seen ? OnboardingStep.runtime : OnboardingStep.officialChannels);
+            // Welcome is the only branded lead-in left; after it the phone
+            // sets itself up locally without install notice, runtime choice,
+            // privacy sheet or appearance picker.
+            _chooseLocal();
           },
           onOfficialChannelsDone: _afterOfficialChannels,
           onRuntimeDone: _afterRuntime,
