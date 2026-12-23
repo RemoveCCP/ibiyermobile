@@ -82,6 +82,10 @@ abstract final class PetMetrics {
   static const annoyedTaps = 6;
 }
 
+/// rc4.7 removes the pet feature from Ibiyer Harness; the chat stage stays as
+/// a harmless pass-through so the existing perch wrappers keep their layout.
+final _petsRemovedProvider = Provider<bool>((ref) => true);
+
 /// The pet over the chat page. Wrap the page body; capsules inside report
 /// with [PetPerch], panels that should send it away with [PetCover], areas
 /// it keeps out of with [PetAvoid].
@@ -176,6 +180,7 @@ class _PetStageState extends ConsumerState<PetStage> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(_petsRemovedProvider)) return widget.child;
     // The overlay outside the app hears every state while the chat lives.
     ref.listen<void>(petOverlayBridgeProvider, (_, _) {});
     return PetPerchScope(
