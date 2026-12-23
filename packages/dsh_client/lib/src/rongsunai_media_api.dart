@@ -16,6 +16,19 @@ const String rongsunaiMediaKeyStorage = 'rongsunai_media_api_key';
 
 enum RongsunaiMediaKind { image, video }
 
+/// JSON body accepted by live RongsunAI `/v1/videos` for text-to-video.
+Map<String, Object?> rongsunaiVideoTaskRequest({
+  required String model,
+  required String prompt,
+  required String seconds,
+  required String ratio,
+}) => {
+  'model': model,
+  'prompt': prompt,
+  'seconds': seconds,
+  'metadata': {'ratio': ratio},
+};
+
 class RongsunaiMediaModel {
   const RongsunaiMediaModel({required this.id, required this.label, required this.kind});
 
@@ -165,6 +178,7 @@ abstract interface class RongsunaiMediaTransport {
     required String model,
     required String prompt,
     required String seconds,
+    required String ratio,
     Duration timeout,
   });
   Future<RongsunaiMediaTask> fetchVideo({
@@ -266,24 +280,24 @@ class IoRongsunaiMediaTransport implements RongsunaiMediaTransport {
     required String model,
     required String prompt,
     required String seconds,
+    required String ratio,
     Duration timeout = const Duration(minutes: 2),
   }) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
     try {
       final request = await client.postUrl(Uri.parse('${_origin(origin)}/v1/videos'));
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $apiKey');
+      request.headers.contentType = ContentType.json;
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      final boundary = 'ibiyer-${DateTime.now().microsecondsSinceEpoch}';
-      request.headers.contentType = ContentType('multipart', 'form-data', parameters: {'boundary': boundary});
-      final body = StringBuffer();
-      for (final (name, value) in [('model', model), ('prompt', prompt), ('seconds', seconds)]) {
-        body.write('--$boundary\r\n');
-        body.write('Content-Disposition: form-data; name="$name"\r\n\r\n');
-        body.write(value);
-        body.write('\r\n');
-      }
-      body.write('--$boundary--\r\n');
-      request.add(utf8.encode(body.toString()));
+      // Live RongsunAI (rc53-bangong-20261222) accepts JSON here, and requires
+      // the text-to-video aspect ratio at metadata.ratio (16:9, 4:3, 1:1, 3:4,
+      // 9:16 or 21:9); multipart returns HTTP 400 "ratio is required".
+      request.add(utf8.encode(jsonEncode(rongsunaiVideoTaskRequest(
+        model: model,
+        prompt: prompt,
+        seconds: seconds,
+        ratio: ratio,
+      ))));
       final response = await request.close().timeout(timeout);
       final text = await _readText(response).timeout(timeout);
       if (response.statusCode != 200) throw _httpFailure(response.statusCode);

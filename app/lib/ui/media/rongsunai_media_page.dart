@@ -31,6 +31,7 @@ class _RongsunaiMediaPageState extends ConsumerState<RongsunaiMediaPage> {
   String? _videoModel;
   String _imageSize = '1024x1024';
   String _seconds = '5';
+  String _videoRatio = '16:9';
   bool _busy = false;
   bool _keyLoaded = false;
   String? _apiKey;
@@ -115,6 +116,7 @@ class _RongsunaiMediaPageState extends ConsumerState<RongsunaiMediaPage> {
           model: model,
           prompt: prompt,
           seconds: _seconds,
+          ratio: _videoRatio,
         );
         if (mounted) setState(() => _progress = task.progress.toDouble());
         var polls = 0;
@@ -255,26 +257,45 @@ class _RongsunaiMediaPageState extends ConsumerState<RongsunaiMediaPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_kind == RongsunaiMediaKind.image ? '图片尺寸' : '视频时长', style: theme.textTheme.labelLarge),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: _kind == RongsunaiMediaKind.image
-                        ? [
-                            for (final (label, value) in [
-                              ('1:1 1024', '1024x1024'),
-                              ('4:3 1280×960', '1280x960'),
-                              ('3:4 960×1280', '960x1280'),
-                              ('16:9 1344×768', '1344x768'),
-                            ])
-                              option(label, value, _imageSize, (v) => setState(() => _imageSize = v)),
-                          ]
-                        : [
-                            for (final seconds in const ['4', '5', '8', '10'])
-                              option('$seconds 秒', seconds, _seconds, (v) => setState(() => _seconds = v)),
-                          ],
-                  ),
+                  if (_kind == RongsunaiMediaKind.image) ...[
+                    Text('图片尺寸', style: theme.textTheme.labelLarge),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        for (final (label, value) in [
+                          ('1:1 1024', '1024x1024'),
+                          ('4:3 1280×960', '1280x960'),
+                          ('3:4 960×1280', '960x1280'),
+                          ('16:9 1344×768', '1344x768'),
+                        ])
+                          option(label, value, _imageSize, (v) => setState(() => _imageSize = v)),
+                      ],
+                    ),
+                  ] else ...[
+                    Text('视频比例', style: theme.textTheme.labelLarge),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        for (final ratio in const ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'])
+                          option(ratio, ratio, _videoRatio, (v) => setState(() => _videoRatio = v)),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text('视频时长', style: theme.textTheme.labelLarge),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        for (final seconds in const ['4', '5', '8', '10'])
+                          option('$seconds 秒', seconds, _seconds, (v) => setState(() => _seconds = v)),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

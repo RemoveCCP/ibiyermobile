@@ -29,4 +29,16 @@ void main() {
     expect(RongsunaiMediaCatalog.fallback.videos.map((m) => m.id), contains('Seedance-2.0'));
     expect(RongsunaiMediaCatalog.fallback.videos.map((m) => m.id), contains('MiniMax-H3'));
   });
+
+  test('live-tested text-to-video body carries metadata.ratio', () {
+    final body = rongsunaiVideoTaskRequest(
+      model: 'Seedance-2.5',
+      prompt: 'gentle R logo motion',
+      seconds: '5',
+      ratio: '9:16',
+    );
+    expect(body['model'], 'Seedance-2.5');
+    expect(body['seconds'], '5');
+    expect(body['metadata'], {'ratio': '9:16'});
+  });
 }
