@@ -1,0 +1,2308 @@
+--- a/node_modules/@deepseek-ai/dsh/lib/profile-boot-CNviJeja.js
++++ b/node_modules/@deepseek-ai/dsh/lib/profile-boot-CNviJeja.js
+@@ -146,6 +146,7 @@
+ */
+ function initializeProfileFromDefault(name, fromDefaultProfile, home = resolveDshHome()) {
+ 	const dir = resolveProfileDir(name, home);
++	if (process.platform === "openharmony") globalThis[Symbol.for("dsh.go.ohos.plugins")]?.recoverProfile(dir);
+ 	const template = Object.hasOwn(PROFILE_TEMPLATES, fromDefaultProfile) ? PROFILE_TEMPLATES[fromDefaultProfile] : void 0;
+ 	if (template === void 0) {
+ 		const expected = Object.keys(PROFILE_TEMPLATES).sort().map((value) => JSON.stringify(value)).join(", ");
+--- a/node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js
+@@ -11,6 +11,10 @@
+ import { DEFAULT_MAX_PARALLEL_TOOL_CALLS, ToolStep } from "@deepseek-ai/dsh-tools/pipeline";
+ import { z as z$1 } from "zod";
+ import { brandString } from "@deepseek-ai/dsh-brand";
++function ohosLifecycle() {
++	if (process.platform !== "openharmony" && globalThis[Symbol.for("dsh.go.ohos.sim")] !== true) return;
++	return globalThis[Symbol.for("dsh.go.ohos.lifecycle")];
++}
+ //#region lib/types/inbox.js
+ /**
+ * Driver-owned durable agent inbox projection and command facade.
+@@ -889,6 +893,10 @@
+ 		/* v8 ignore next -- private callers establish the running phase before proposing a step */
+ 		if (this.phase.kind !== "running") throw new Error(`agent "${this.id}": pre-step outside running phase`);
+ 		const signal = this.phase.abort.signal;
++		const lifecycle = ohosLifecycle();
++		if (lifecycle) {
++			do { await lifecycle.gate(this.session.id, signal); } while (!lifecycle.admit(this.session.id, signal));
++		}
+ 		const claimed = this.inbox.claim(target, position.turn);
+ 		const claimedIds = claimed.map((message) => message.id);
+ 		const recall = await dshGoRecall.prepare(this.loopCtx, this, position, claimed, signal);
+@@ -1858,4 +1866,6 @@
+ 	}
+ };
+ //#endregion
+-export { AgentLoop, AgentLoop as default, DEFAULT_MAX_PARALLEL_TOOL_CALLS };
++const ohosLifecycleProtocol = 1;
++const ohosLifecycleAdmissionProtocol = 1;
++export { ohosLifecycleProtocol, ohosLifecycleAdmissionProtocol, AgentLoop, AgentLoop as default, DEFAULT_MAX_PARALLEL_TOOL_CALLS };
+--- a/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/index.js
+@@ -4,7 +4,7 @@
+ import { Deque } from "@deepseek-ai/dsh-deque";
+ import { hostname } from "node:os";
+ import { canOpenNativePath, nativeFileApplications, nativeFileManager, openNativeAssociatedPath, openNativeFileApplication, revealNativePath } from "@deepseek-ai/dsh-native-command";
+-import { readRipgrepLines, spawnRipgrep } from "@deepseek-ai/dsh-util-ripgrep";
++import { readRipgrepLines, resolveRgPath, spawnRipgrep } from "@deepseek-ai/dsh-util-ripgrep";
+ //#region lib/types/descent.js
+ /**
+ * Directory paths spelled as a descent from a workspace root. `list` and
+@@ -436,7 +436,7 @@
+ 		let run;
+ 		let stderr = "";
+ 		try {
+-			const handle = await spawnRipgrep(subprocess, {
++			const spawnSpec = {
+ 				argv: [
+ 					"--files",
+ 					...sorted ? ["--sort=path"] : [],
+@@ -454,7 +454,12 @@
+ 				},
+ 				graceMs: spec.graceMs,
+ 				signal: combined
+-			});
++			};
++			let handle;
++			if (process.platform === "openharmony" || globalThis[Symbol.for("dsh.go.ohos.sim")] === true) {
++				const command = await subprocess.prepare([await resolveRgPath(), "--no-config", ...spawnSpec.argv], { mode: "read-only", workspaceRoot: spec.cwd }, combined);
++				handle = subprocess.spawn({ ...spawnSpec, argv: command });
++			} else handle = await spawnRipgrep(subprocess, spawnSpec);
+ 			let listed = 0;
+ 			run = await readRipgrepLines(handle, "\0", (path) => {
+ 				if (listed === spec.maxEntries) return false;
+--- a/node_modules/@deepseek-ai/dsh-app-boot/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-app-boot/lib/index.js
+@@ -2157,6 +2157,8 @@
+ 		return this.routeScoped(request, parentRoutes, resolution, "cjs", cjs);
+ 	}
+ 	packageDir(specifier, parentURL) {
++		const managed = ohosPluginResolution()?.packageDirectory(parentURL, specifier);
++		if (managed !== void 0) return managed;
+ 		const name = barePackageName(specifier);
+ 		if (name === void 0) return void 0;
+ 		const state = this.routeUrl(name, parentURL);
+@@ -2308,6 +2310,7 @@
+ 			};
+ 		};
+ 		return (request, parent, attributes) => {
++			if (ohosPluginResolution()?.request(request, parent) !== void 0) return native(request, parent, attributes);
+ 			const result = adapted(request, parent, attributes);
+ 			/* v8 ignore next -- the current loader resolves synchronously; the private interface also permits Promise results */
+ 			return result instanceof Promise ? result.then((resolved) => relocate(resolved, parent)) : relocate(result, parent);
+@@ -2436,6 +2439,8 @@
+ 		}
+ 	};
+ 	const relocatedFilename = (request, parent, main, options) => {
++		const managed = ohosPluginResolution()?.resolveCjs(request, parent, main, options, cjsConditions, originalFilename);
++		if (managed !== void 0) return managed;
+ 		const filename = wrappedFilename(request, parent, main, options);
+ 		return isAbsolute(filename) ? router.relocate(filename, parent?.filename ?? void 0) : filename;
+ 	};
+@@ -2613,10 +2618,14 @@
+ * Active profile `node_modules` entries linked outside the shared profiles tree and the active profile.
+ * Missing targets and files are not linked roots; invalid link chains retain Node's diagnostic.
+ */
++function ohosPluginResolution() {
++	return process.platform === "openharmony" ? globalThis[Symbol.for("dsh.go.ohos.plugin-resolution")] : void 0;
++}
+ function linkedProfileRoots(profile, profilesDir) {
+ 	const modules = join(profile.dir, "node_modules");
+ 	const links = symlinksUnder(modules);
+-	if (links.length === 0) return [];
++	const managed = ohosPluginResolution()?.roots(profile.dir) ?? [];
++	if (links.length === 0) return managed;
+ 	let tree;
+ 	try {
+ 		tree = realModuleDirectory(profilesDir) + sep;
+@@ -2625,7 +2634,7 @@
+ 		tree = resolve(profilesDir) + sep;
+ 	}
+ 	const excludedTrees = [tree, realModuleDirectory(profile.dir) + sep];
+-	const roots = [];
++	const roots = [...managed];
+ 	for (const linkPath of links) {
+ 		let realPath;
+ 		try {
+@@ -2634,7 +2643,8 @@
+ 			if (error.code !== "ENOENT") throw error;
+ 			continue;
+ 		}
+-		if (excludedTrees.some((prefix) => realPath + sep === prefix || realPath.startsWith(prefix)) || !statSync(realPath).isDirectory()) continue;
++		const ownedOhosGeneration = process.platform === "openharmony" && realPath.startsWith(join(realModuleDirectory(profile.dir), ".plugin-manager", "ohos", "generations") + sep);
++		if ((!ownedOhosGeneration && excludedTrees.some((prefix) => realPath + sep === prefix || realPath.startsWith(prefix))) || !statSync(realPath).isDirectory()) continue;
+ 		roots.push({
+ 			name: relative(modules, linkPath).split(sep).join("/"),
+ 			realPath
+@@ -2658,7 +2668,7 @@
+ }
+ /** Read one package manifest while traversing a dependency graph. */
+ function readPackageManifest(anchor) {
+-	return JSON.parse(readFileSync(anchor, "utf8"));
++	return JSON.parse(readFileSync(anchor, "utf8").replace(/^\uFEFF/, ""));
+ }
+ /** Return dependency names that may be imported by a loader-visible plugin. */
+ function profileDependencyNames(manifest) {
+@@ -2882,7 +2892,7 @@
+ /** Return installed direct dependencies that Node resolves before profile fallback. */
+ function installedProfilePackageNames(profile, manifest) {
+ 	if (manifest === void 0) return [];
+-	return profileDependencyNames(manifest).filter((name) => existsSync(join(profile.dir, "node_modules", name, "package.json")));
++	return profileDependencyNames(manifest).filter((name) => (ohosPluginResolution()?.packageDirectory(join(profile.dir, "package.json"), name) !== void 0 || existsSync(join(profile.dir, "node_modules", name, "package.json"))));
+ }
+ /** Collect the first resolvable package directory for each dependency name. */
+ function dependencyClosure(anchors, reserved, declarers, versions) {
+@@ -2943,7 +2953,7 @@
+ 	} catch (error) {
+ 		throw new Error(`${binName}: failed to read profile manifest ${path}: ${String(error)}`);
+ 	}
+-	const parsed = JSON.parse(raw);
++	const parsed = JSON.parse(raw.replace(/^\uFEFF/, ""));
+ 	if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error(`${binName}: profile manifest ${path} must hold a JSON object`);
+ 	return parsed;
+ }
+@@ -3007,6 +3017,8 @@
+ * `existsSync` follows the symlinks pnpm's isolated layout uses.
+ */
+ function packageDirFromAnchor(anchor, packageName, parent = {}) {
++	const managed = ohosPluginResolution()?.packageDirectory(anchor, packageName);
++	if (managed !== void 0) return managed;
+ 	const resolvePaths = parent.resolvePaths ??= createRequire(anchor).resolve.paths;
+ 	/* v8 ignore next */
+ 	for (const searchPath of resolvePaths(packageName) ?? []) {
+@@ -3048,6 +3060,7 @@
+ * @returns the successfully loaded bundle layers and optional user patch layer.
+ */
+ function loadProfileDirectory(binName, dir, installAnchor, options = {}) {
++	if (process.platform === "openharmony") globalThis[Symbol.for("dsh.go.ohos.plugins")]?.recoverProfile(dir);
+ 	const manifest = readProfileManifest(binName, dir);
+ 	const bundles = options.readOnly === true ? (manifest.dsh?.profile?.bundles ?? []).filter((bundle) => bundle !== retired && !RETIRED_BUNDLES.has(bundle)) : dropRetiredBundles(dir, migrateCuaBundle(dir, manifest, () => resolveBundleDir(binName, "@deepseek-ai/dsh-web-app", installAnchor, dir))).dsh?.profile?.bundles ?? [];
+ 	const layers = [];
+@@ -3101,6 +3114,7 @@
+ */
+ function loadProfile(binName, name, installAnchor, home = resolveDshHome(), options = {}) {
+ 	const dir = resolveProfileDir(name, home);
++	if (process.platform === "openharmony") globalThis[Symbol.for("dsh.go.ohos.plugins")]?.recoverProfile(dir);
+ 	if (!existsSync(join(dir, "package.json"))) {
+ 		const template = PROFILE_TEMPLATES[name];
+ 		if (template === void 0) throw new Error(`${binName}: profile ${JSON.stringify(name)} does not exist; create it with 'dsh plugin --profile ${name} add <package>'`);
+@@ -3206,7 +3220,7 @@
+ 	return {
+ 		manifest,
+ 		dependencies: Object.entries(manifest.dependencies ?? {}).map(([name, spec]) => {
+-			const installed = optionalManifest(location.binName, join(location.profileDir, "node_modules", name));
++			const installed = optionalManifest(location.binName, ohosPluginResolution()?.packageDirectory(join(location.profileDir, "package.json"), name) ?? join(location.profileDir, "node_modules", name));
+ 			return {
+ 				name,
+ 				version: typeof installed?.version === "string" ? installed.version : spec,
+@@ -3385,7 +3399,7 @@
+ function readObject(file) {
+ 	let contents;
+ 	try {
+-		contents = JSON.parse(readFileSync(file, "utf8"));
++		contents = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+ 	} catch (error) {
+ 		throw new Error(`${file}: ${String(error)}`);
+ 	}
+@@ -3496,7 +3510,7 @@
+ //#region lib/types/compatibility-preflight.js
+ /** Compatibility checks at the composition entry points DSH owns; no Loader instrumentation. */
+ function readManifest(filename) {
+-	return JSON.parse(readFileSync(filename, "utf8"));
++	return JSON.parse(readFileSync(filename, "utf8").replace(/^\uFEFF/, ""));
+ }
+ /** Render the patch wording an Include would report, through the profile's logger. */
+ function patchWarning(ctx) {
+@@ -4710,7 +4724,7 @@
+ function readPackage(dir, fallbackName) {
+ 	const manifestPath = join(dir, "package.json");
+ 	if (!existsSync(manifestPath)) return void 0;
+-	const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
++	const manifest = JSON.parse(readFileSync(manifestPath, "utf8").replace(/^\uFEFF/, ""));
+ 	const name = manifest.name;
+ 	const version = manifest.version;
+ 	return {
+@@ -4797,6 +4811,8 @@
+ 	}
+ };
+ function packageDirFromParent(name, parentURL) {
++	const managed = ohosPluginResolution()?.packageDirectory(parentURL, name);
++	if (managed !== void 0) return managed;
+ 	for (const searchPath of createRequire(parentURL).resolve.paths(name)) {
+ 		const candidate = join(searchPath, name);
+ 		if (existsSync(join(candidate, "package.json"))) return candidate;
+--- a/node_modules/@deepseek-ai/dsh-app-boot/lib/worker/profile-resolution-bootstrap.js
++++ b/node_modules/@deepseek-ai/dsh-app-boot/lib/worker/profile-resolution-bootstrap.js
+@@ -44,6 +44,9 @@
+ //#region lib/types/profile-resolution/resolver.js
+ /** In-memory profile package routing for Node's default ESM and CommonJS loaders. */
+ const EMPTY_ATTRIBUTES = Object.freeze({});
++function ohosPluginResolution() {
++	return process.platform === "openharmony" ? globalThis[Symbol.for("dsh.go.ohos.plugin-resolution")] : void 0;
++}
+ /** A successor resolution the running process cannot adopt, such as a retained mapping in another directory; it waits for a restart. */
+ var ResolutionRestartRequired = class extends Error {
+ 	/** @param message Diagnostic naming the rejected changes. */
+@@ -570,6 +573,8 @@
+ 		return this.routeScoped(request, parentRoutes, resolution, "cjs", cjs);
+ 	}
+ 	packageDir(specifier, parentURL) {
++		const managed = ohosPluginResolution()?.packageDirectory(parentURL, specifier);
++		if (managed !== void 0) return managed;
+ 		const name = barePackageName(specifier);
+ 		if (name === void 0) return void 0;
+ 		const state = this.routeUrl(name, parentURL);
+@@ -721,6 +726,7 @@
+ 			};
+ 		};
+ 		return (request, parent, attributes) => {
++			if (ohosPluginResolution()?.request(request, parent) !== void 0) return native(request, parent, attributes);
+ 			const result = adapted(request, parent, attributes);
+ 			/* v8 ignore next -- the current loader resolves synchronously; the private interface also permits Promise results */
+ 			return result instanceof Promise ? result.then((resolved) => relocate(resolved, parent)) : relocate(result, parent);
+@@ -849,6 +855,8 @@
+ 		}
+ 	};
+ 	const relocatedFilename = (request, parent, main, options) => {
++		const managed = ohosPluginResolution()?.resolveCjs(request, parent, main, options, cjsConditions, originalFilename);
++		if (managed !== void 0) return managed;
+ 		const filename = wrappedFilename(request, parent, main, options);
+ 		return isAbsolute(filename) ? router.relocate(filename, parent?.filename ?? void 0) : filename;
+ 	};
+--- a/node_modules/@deepseek-ai/dsh-attachment-local/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-attachment-local/lib/index.js
+@@ -7,6 +7,67 @@
+ import { chmod, link, mkdir, open, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
+ import { brandString } from "@deepseek-ai/dsh-brand";
+ import { createLazyRequire } from "@deepseek-ai/dsh-lazy-require";
++
++// The preload owner provides cross-thread no-replace publication.
++async function publishOhosExclusive(source, target, fs = { link, open }) {
++	const service = globalThis[Symbol.for("dsh.go.ohos.publication")];
++	if (service?.protocolVersion !== 1 || typeof service.publish !== "function") {
++		throw Object.assign(new Error("OpenHarmony publication preload is required"), { code: "ERR_OHOS_PUBLICATION_PRELOAD_MISSING" });
++	}
++	return service.publish(source, target, { fs });
++}
++
++const useOhosImageCodec = process.platform === "openharmony";
++// OpenHarmony image operations use the fixed HAP binding captured by preload.
++// The non-OH Sharp implementation and its descriptor remain unchanged.
++const ohosEncodedImages = new WeakSet();
++const ohosRequestImage = Symbol("ohosRequestImage");
++// One completed publication proof per module, containing no image storage.
++let ohosCacheProof;
++function requireOhosImageCodec() {
++	const codec = globalThis[Symbol.for("dsh.go.ohos.image-codec")];
++	if (codec?.protocolVersion !== 1 || typeof codec.identity !== "function" || typeof codec.probe !== "function" || typeof codec.detect !== "function" || typeof codec.encode !== "function") throw new AttachmentError("鸿蒙图像组件尚未就绪；普通文件仍可上传或保存。", "OHOS_IMAGE_CODEC_UNAVAILABLE");
++	return codec;
++}
++function ohosImageError(error, fallback, message) {
++	if (error instanceof AttachmentError) return error;
++	const known = ["OHOS_IMAGE_CODEC_UNAVAILABLE", "INVALID_IMAGE", "IMAGE_TOO_MANY_PIXELS", "IMAGE_DIMENSION_TOO_LARGE", "ATTACHMENT_WRITE_FAILED"];
++	const code = known.includes(error?.code) ? error.code : error?.code === "OHOS_IMAGE_CLEANUP_UNCONFIRMED" ? "ATTACHMENT_WRITE_FAILED" : fallback;
++	const mapped = new AttachmentError(code === "OHOS_IMAGE_CODEC_UNAVAILABLE" ? "鸿蒙图像组件或必要能力尚未就绪。" : message, code, { cause: error });
++	if (typeof error?.code === "string") mapped.nativeCode = error.code;
++	if (typeof error?.stage === "string") mapped.nativeStage = error.stage;
++	if (typeof error?.nativeStatus === "number") mapped.nativeStatus = error.nativeStatus;
++	if (typeof error?.encodingCapBytes === "number") mapped.encodingCapBytes = error.encodingCapBytes;
++	if (typeof error?.resourcesRetired === "boolean") mapped.resourcesRetired = error.resourcesRetired;
++	if (error?.retirement !== void 0) mapped.retirement = error.retirement;
++	return mapped;
++}
++async function callOhosImage(method, args, fallback, message) {
++	try {
++		return await requireOhosImageCodec()[method](...args);
++	} catch (error) {
++		throw ohosImageError(error, fallback, message);
++	}
++}
++function ohosImageIdentity() {
++	try {
++		return requireOhosImageCodec().identity();
++	} catch (error) {
++		throw ohosImageError(error, "OHOS_IMAGE_CODEC_UNAVAILABLE", "The packaged image codec is unavailable.");
++	}
++}
++async function encodeOhosImage(data, target) {
++	const image = await callOhosImage("encode", [data, target], "ATTACHMENT_WRITE_FAILED", "Unable to convert image to the verified normalized form.");
++	// Only a successful native encode plus output verification and awaited close
++	// reaches this point. Do not replace that proof with converted source facts.
++	ohosEncodedImages.add(image);
++	return image;
++}
++function imageFileBytes(buffer) {
++	if (useOhosImageCodec && buffer.byteLength === buffer.buffer.byteLength) return new Uint8Array(buffer.buffer);
++	return new Uint8Array(buffer);
++}
++
+ //#region lib/types/compression-limiter.js
+ /** Instance-owned concurrency bound for native image transformations. */
+ /**
+@@ -166,6 +227,7 @@
+ * @returns verified format and dimensions.
+ */
+ async function probeImage(data) {
++	if (useOhosImageCodec) return callOhosImage("probe", [data], "INVALID_IMAGE", "Unsupported or malformed image data.");
+ 	const sharp = requireSharp();
+ 	try {
+ 		return await imageMetadata(sharp(data, {
+@@ -184,6 +246,7 @@
+ * @returns verified format and dimensions.
+ */
+ async function detectImage(data, limits) {
++	if (useOhosImageCodec) return callOhosImage("detect", [data, limits], "INVALID_IMAGE", "Unsupported or malformed image data.");
+ 	const sharp = requireSharp();
+ 	try {
+ 		const image = sharp(data, {
+@@ -254,6 +317,11 @@
+ * @returns verified provider-independent normalized bytes and metadata.
+ */
+ async function normalizeImage(data, detected, policy) {
++	if (useOhosImageCodec) {
++		const { width, height } = initialDimensions(detected, policy);
++		const image = await encodeOhosImage(data, { width, height, maxBytes: policy.maxBytes });
++		return { data: image.data, mediaType: image.mediaType, width: image.width, height: image.height };
++	}
+ 	if (canPassThroughNormalization(detected, data.byteLength, policy)) return {
+ 		data,
+ 		mediaType: detected.mediaType,
+@@ -412,7 +480,9 @@
+ 	if (!durableHomes.has(home)) {
+ 		const directRoot = globalThis[Symbol.for("dsh.go.direct")]?.root;
+ 		const boundary = typeof directRoot === "string" && (home === directRoot || home.startsWith(directRoot + "/")) ? directRoot : parse(home).root;
+-		await ensureDurableDirectory(home, boundary);
++		const ohosBoundary = process.platform === "openharmony"
++			? globalThis[Symbol.for("dsh.go.ohos.publication")]?.attachmentHomeBoundary?.(home) : void 0;
++		await ensureDurableDirectory(home, ohosBoundary ?? boundary);
+ 		durableHomes.add(home);
+ 	}
+ 	return home;
+@@ -487,8 +557,11 @@
+ 	try {
+ 		await ensureDurableDirectory(parent, await ensureDurableHome(dirname(dirname(resolve(root)))));
+ 		try {
+-			await link(source, target);
++			if (process.platform === "openharmony") await publishOhosExclusive(source, target);
++			else await link(source, target);
+ 		} catch (error) {
++			// Owner failures must not enter the unowned hard-link fallback.
++			if (process.platform === "openharmony" && error?.code !== "EEXIST") throw error;
+ 			if (error?.code === "EACCES" || error?.code === "EPERM") {
+ 				const staged = await stageImmutableObject(root, (async function* () {
+ 					yield* createReadStream(source);
+@@ -561,8 +634,11 @@
+ 	try {
+ 		await ensureDurableDirectory(parent, staged.boundary);
+ 		try {
+-			await link(staged.path, target);
++			if (process.platform === "openharmony") await publishOhosExclusive(staged.path, target);
++			else await link(staged.path, target);
+ 		} catch (error) {
++			// Owner failures must not enter the unowned hard-link fallback.
++			if (process.platform === "openharmony" && error?.code !== "EEXIST") throw error;
+ 			if (!(error instanceof Error && ["EEXIST", "EACCES", "EPERM"].includes(error.code))) throw error;
+ 			try {
+ 				if (await digestFile(target) !== staged.sha256) throw new AttachmentError("Stored attachment failed integrity verification.", "ATTACHMENT_CORRUPT");
+@@ -624,7 +700,7 @@
+ 	const sha256 = ensureReference(ref);
+ 	let data;
+ 	try {
+-		data = new Uint8Array(await readFile(normalizedImagePath(root, ref), { signal }));
++		data = imageFileBytes(await readFile(normalizedImagePath(root, ref), { signal }));
+ 	} catch (error) {
+ 		signal?.throwIfAborted();
+ 		if (error instanceof Error && "code" in error && error.code === "ENOENT") throw new AttachmentError("Attachment object is missing.", "ATTACHMENT_NOT_FOUND");
+@@ -792,7 +868,7 @@
+ }
+ function descriptor(attachment, target, policy) {
+ 	return JSON.stringify({
+-		transformVersion: REQUEST_IMAGE_TRANSFORM_VERSION,
++		transformVersion: useOhosImageCodec ? `${REQUEST_IMAGE_TRANSFORM_VERSION}-ohos-ndk26-v1` : REQUEST_IMAGE_TRANSFORM_VERSION,
+ 		attachmentId: attachment.attachmentId,
+ 		targetWidth: target.width,
+ 		targetHeight: target.height,
+@@ -802,7 +878,7 @@
+ 			minShrinkFactor: policy.minShrinkFactor,
+ 			byteHeadroom: policy.byteHeadroom
+ 		},
+-		encoding: {
++		encoding: useOhosImageCodec ? ohosImageIdentity() : {
+ 			webpQualities: IMAGE_ENCODING_QUALITIES,
+ 			webpEffort: 0,
+ 			jpegQualities: IMAGE_ENCODING_QUALITIES,
+@@ -836,7 +912,7 @@
+ 	}).toColourspace("srgb");
+ }
+ async function createRequestImage(attachment, target, hasAlpha, policy, signal) {
+-	if (target.width >= attachment.ref.width && target.height >= attachment.ref.height && attachment.data.byteLength <= target.imageTargetBytes) return {
++	if (!useOhosImageCodec && target.width >= attachment.ref.width && target.height >= attachment.ref.height && attachment.data.byteLength <= target.imageTargetBytes) return {
+ 		data: attachment.data,
+ 		mediaType: attachment.ref.mediaType,
+ 		width: attachment.ref.width,
+@@ -847,7 +923,9 @@
+ 	if (dimensions.width > target.width || dimensions.height > target.height) dimensions = requestImageDimensions(source.width, source.height, Infinity, target.width, target.height);
+ 	for (;;) {
+ 		signal?.throwIfAborted();
+-		const encoded = await encodeFirstWithinLimit(encodingLadder(pipeline(attachment, dimensions), hasAlpha), target.imageTargetBytes);
++		const encoded = useOhosImageCodec
++			? await encodeOhosImage(attachment.data, { width: dimensions.width, height: dimensions.height, maxBytes: target.imageTargetBytes })
++			: await encodeFirstWithinLimit(encodingLadder(pipeline(attachment, dimensions), hasAlpha), target.imageTargetBytes);
+ 		signal?.throwIfAborted();
+ 		const candidate = isExhaustedEncoding(encoded) ? encoded.smallest : encoded;
+ 		if (candidate.data.byteLength <= target.maxImageBytes) return candidate;
+@@ -861,12 +939,16 @@
+ function cachePath(root, hash) {
+ 	return join(root, "request-images", hash.slice(0, 2), hash);
+ }
+-async function readCached(path, target, expectedAlpha, signal) {
++async function readCached(path, target, expectedAlpha, signal, variantId, owner) {
+ 	try {
+-		const data = new Uint8Array(await readFile(path, { signal }));
++		const data = imageFileBytes(await readFile(path, { signal }));
+ 		if (data.byteLength > target.maxImageBytes) return void 0;
+ 		const detected = await probeImage(data);
+-		if (detected.depth !== "uchar" || detected.space !== "srgb" || detected.width > target.width || detected.height > target.height || !encodedAlphaIsCompatible(expectedAlpha, detected)) return void 0;
++		const proof = owner?.active && ohosCacheProof?.owner === owner ? ohosCacheProof : void 0;
++		const verified = proof?.variantId === variantId && proof.sha256 === digest(data) &&
++			proof.width === detected.width && proof.height === detected.height &&
++			proof.mediaType === detected.mediaType && proof.hasAlpha === detected.hasAlpha;
++		if (detected.depth !== "uchar" || detected.space !== "srgb" && !(detected.space === void 0 && verified) || detected.width > target.width || detected.height > target.height || !encodedAlphaIsCompatible(expectedAlpha, detected)) return void 0;
+ 		return {
+ 			data,
+ 			mediaType: detected.mediaType,
+@@ -876,11 +958,16 @@
+ 		};
+ 	} catch (error) {
+ 		if (error?.code === "ENOENT") return void 0;
++		if (useOhosImageCodec && (error?.nativeCode === "OHOS_IMAGE_CLEANUP_UNCONFIRMED" || error?.retirement?.confirmed === false)) throw error;
+ 		signal?.throwIfAborted();
+ 		return;
+ 	}
+ }
+ async function verifyRequestImage(image, expectedAlpha) {
++	if (useOhosImageCodec) {
++		if (!ohosEncodedImages.has(image)) throw new AttachmentError("Image output has no completed native verification.", "ATTACHMENT_WRITE_FAILED");
++		return image;
++	}
+ 	const detected = await detectImage(image.data);
+ 	if (detected.depth !== "uchar" || detected.space !== "srgb" || detected.width !== image.width || detected.height !== image.height || detected.mediaType !== image.mediaType || !encodedAlphaIsCompatible(expectedAlpha, detected)) throw new AttachmentError("Encoded model-request image does not match its verified 8-bit sRGB metadata.", "ATTACHMENT_WRITE_FAILED");
+ 	return {
+@@ -914,19 +1001,32 @@
+ * @returns verified request bytes and deterministic variant identity.
+ */
+ async function readRequestImageFile(root, attachment, target, policy, signal) {
++	return readRequestImage(root, attachment, target, policy, signal);
++}
++async function readRequestImage(root, attachment, target, policy, signal, owner) {
+ 	signal?.throwIfAborted();
+ 	validateTarget(target);
+ 	const source = await probeImage(attachment.data);
+ 	const variantId = requestImageVariantId(attachment.ref, target, policy);
+ 	const path = cachePath(root, String(variantId).slice(7));
+-	const cached = await readCached(path, target, source.hasAlpha, signal);
++	const cached = await readCached(path, target, source.hasAlpha, signal, variantId, owner);
++	if (useOhosImageCodec) signal?.throwIfAborted();
+ 	const created = cached ?? await createRequestImage(attachment, target, source.hasAlpha, policy, signal);
+ 	const version = cached ?? (created.data === attachment.data ? {
+ 		...created,
+ 		hasAlpha: source.hasAlpha
+ 	} : await verifyRequestImage(created, source.hasAlpha));
+ 	signal?.throwIfAborted();
+-	if (cached === void 0 && version.data !== attachment.data) await writeCached(path, version.data);
++	if (cached === void 0 && version.data !== attachment.data) {
++		// Only scalar facts survive publication; callers can mutate returned bytes.
++		const proof = owner?.active ? Object.freeze({ owner, variantId, sha256: digest(version.data),
++			mediaType: version.mediaType, width: version.width, height: version.height, hasAlpha: version.hasAlpha }) : void 0;
++		await writeCached(path, version.data);
++		if (owner) {
++			signal?.throwIfAborted();
++			if (owner.active) ohosCacheProof = proof;
++		}
++	}
+ 	return {
+ 		variantId,
+ 		attachment: attachment.ref,
+@@ -1085,6 +1185,14 @@
+ 		if (!Number.isSafeInteger(compressionConcurrency) || compressionConcurrency < 1 || compressionConcurrency > 8) throw new Error(`attachment-local: imageCompressionConcurrency must be an integer from 1 through 8`);
+ 		this.imageCompressionConcurrency = compressionConcurrency;
+ 		this.compression = new CompressionLimiter(compressionConcurrency);
++		if (useOhosImageCodec) {
++			const owner = { active: true };
++			this[ohosRequestImage] = (attachment, target, signal) => readRequestImage(this.cacheRoot, attachment, target, this.requestImageResizePolicy, signal, owner);
++			ctx.effect(() => () => {
++				owner.active = false;
++				if (ohosCacheProof?.owner === owner) ohosCacheProof = void 0;
++			});
++		}
+ 	}
+ 	async validateImage(input) {
+ 		await this.compression.run(() => validateImageFile(input, this.imageLimits, this.normalizationPolicy));
+@@ -1123,8 +1231,12 @@
+ 	}
+ 	requestVersion(ref, target, stored, signal) {
+ 		signal?.throwIfAborted();
+-		const variantId = requestImageVariantId(ref, target, this.requestImageResizePolicy);
+-		const key = String(variantId);
++		// Join callers before source I/O; persistent identity is computed only after its verified read.
++		const key = useOhosImageCodec ? JSON.stringify({
++			attachmentId: ref.attachmentId, targetWidth: target.width, targetHeight: target.height,
++			maxImageBytes: target.maxImageBytes, imageTargetBytes: target.imageTargetBytes,
++			resize: this.requestImageResizePolicy
++		}) : String(requestImageVariantId(ref, target, this.requestImageResizePolicy));
+ 		let operation = this.requestInflight.get(key);
+ 		if (operation?.controller.signal.aborted) {
+ 			this.requestInflight.delete(key);
+@@ -1132,7 +1244,9 @@
+ 		}
+ 		if (operation === void 0) {
+ 			const shared = new SharedRequest((sharedSignal) => this.compression.run(async () => {
+-				return await readRequestImageFile(this.cacheRoot, stored ?? await this.readImage(ref, sharedSignal), target, this.requestImageResizePolicy, sharedSignal);
++				const attachment = stored ?? await this.readImage(ref, sharedSignal);
++				return useOhosImageCodec ? this[ohosRequestImage](attachment, target, sharedSignal)
++					: readRequestImageFile(this.cacheRoot, attachment, target, this.requestImageResizePolicy, sharedSignal);
+ 			}));
+ 			operation = shared;
+ 			this.requestInflight.set(key, shared);
+--- a/node_modules/@deepseek-ai/dsh-deepseek-chat-import/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-deepseek-chat-import/lib/index.js
+@@ -1343,7 +1343,8 @@
+ }
+ async function isDirectory(path) {
+ 	try {
+-		return (await stat(path)).isDirectory();
++		const workspacePaths = process.platform === "openharmony" ? globalThis[Symbol.for("dsh.go.ohos.workspace-paths")] : void 0;
++		return (await (workspacePaths?.handles(path) ? workspacePaths.stat(path) : stat(path))).isDirectory();
+ 	} catch (_missing) {
+ 		return false;
+ 	}
+--- a/node_modules/@deepseek-ai/dsh-experimental-inspector/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-experimental-inspector/lib/index.js
+@@ -2049,6 +2049,7 @@
+ */
+ async function startInspector(options = {}) {
+ 	const spec = resolveInspectorOptions(options);
++	if (!process.features.inspector) throw Object.assign(new Error("Node.js was built without Inspector support"), { code: FEATURE_UNAVAILABLE_ON_PLATFORM });
+ 	const channel = new MessageChannel();
+ 	const clientProtocol = `dsh-inspector-v${String(0)}-${randomBytes(32).toString("base64url")}`;
+ 	const config = {
+--- a/node_modules/@deepseek-ai/dsh-experimental-liveshare/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-experimental-liveshare/lib/index.js
+@@ -3258,6 +3258,9 @@
+ * @returns Worker lifecycle, registration replay, credential state, and timers.
+ */
+ function createTunnelSupervision(deps) {
++	const ownerGatewayUnavailable = process.platform === "openharmony" || globalThis[Symbol.for("dsh.go.ohos.sim")] === true
++		? "OpenHarmony local owner gateway IPC is unavailable; connect to a computer host to publish a LiveShare."
++		: void 0;
+ 	const fetchRelay = deps.relayFetch ?? relayFetch;
+ 	const pending = /* @__PURE__ */ new Map();
+ 	const forwardedRequests = /* @__PURE__ */ new Map();
+@@ -3356,6 +3359,14 @@
+ 	};
+ 	const send = (command) => {
+ 		if (command.type === "remove-share") deps.relay.invalidateRelayAccess(command.shareId);
++		if (ownerGatewayUnavailable !== void 0) {
++			if (command.type === "add-share") settle({
++				type: "share-error",
++				shareId: command.share.shareId,
++				message: ownerGatewayUnavailable
++			});
++			return;
++		}
+ 		ensureWorker().send(command);
+ 		if (command.type === "add-share") {
+ 			const share = deps.ownerShares.get(command.share.shareId);
+@@ -3834,6 +3845,11 @@
+ 	* and prints `error` unchanged.
+ 	*/
+ 	const probeRelayPublish = async (relay, share) => {
++		if (ownerGatewayUnavailable !== void 0) return {
++			ok: false,
++			blocking: true,
++			error: ownerGatewayUnavailable
++		};
+ 		let answer;
+ 		try {
+ 			answer = await registrationCheck(relay, share);
+--- a/node_modules/@deepseek-ai/dsh-file-reference-local/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-file-reference-local/lib/index.js
+@@ -3,6 +3,7 @@
+ import { lstat, readdir } from "node:fs/promises";
+ import { isAbsolute, join, relative, resolve, sep } from "node:path";
+ import "@deepseek-ai/dsh-file-reference/grammar";
++const ohosWorkspacePaths = process.platform === "openharmony" ? globalThis[Symbol.for("dsh.go.ohos.workspace-paths")] : void 0;
+ //#region lib/types/search.js
+ /**
+ * Host-workspace discovery for `@file` completion. The index contains paths
+@@ -58,7 +59,9 @@
+ 	/** Monotonic invalidation counter; a settled index below it is stale. */
+ 	invalidations = 0;
+ 	disposed = false;
+-	constructor(root, config) {
++	fs;
++	constructor(root, config, fs) {
++		this.fs = fs;
+ 		this.root = root;
+ 		this.config = config;
+ 		if (!Number.isSafeInteger(config.maxResults) || config.maxResults <= 0) throw new Error("file search maxResults must be a positive safe integer");
+@@ -155,7 +158,7 @@
+ 			const directory = directories[cursor];
+ 			/* v8 ignore next 3 -- cursor is bounded by this exact queue's length. */
+ 			if (directory === void 0) throw new Error("file search selected a missing directory");
+-			const entries = cursor === 0 ? await readWorkspaceRoot(directory.absolute, signal) : await readDirectory(directory.absolute, signal);
++			const entries = cursor === 0 ? await readWorkspaceRoot(this.fs, directory.absolute, signal) : await readDirectory(this.fs, directory.absolute, signal);
+ 			for (const entry of entries) {
+ 				signal.throwIfAborted();
+ 				const path = directory.relative === "" ? entry.name : `${directory.relative}/${entry.name}`;
+@@ -180,9 +183,9 @@
+ 	}
+ 	async listDirectory(displayDirectory, fragment, signal) {
+ 		if (displayDirectory.split("/").some((segment) => this.excludedDirectories.has(segment))) return [];
+-		const absolute = await resolveDisplayDirectory(this.root, displayDirectory, signal);
++		const absolute = await resolveDisplayDirectory(this.fs, this.root, displayDirectory, signal);
+ 		if (absolute === void 0) return [];
+-		const entries = await readDirectory(absolute, signal);
++		const entries = await readDirectory(this.fs, absolute, signal);
+ 		const candidates = [];
+ 		for (const entry of entries) {
+ 			if (entry.name.startsWith(".") && !fragment.startsWith(".")) continue;
+@@ -200,7 +203,7 @@
+ 		return rankCandidates(candidates, fragment, this.config.maxResults);
+ 	}
+ };
+-async function resolveDisplayDirectory(root, displayDirectory, signal) {
++async function resolveDisplayDirectory(fs, root, displayDirectory, signal) {
+ 	const resolvedRoot = resolve(root);
+ 	const absolute = resolve(resolvedRoot, displayDirectory === "" ? "." : displayDirectory);
+ 	const fromRoot = relative(resolvedRoot, absolute);
+@@ -212,9 +215,9 @@
+ 		signal.throwIfAborted();
+ 		current = join(current, segment);
+ 		try {
+-			const status = await lstat(current);
++			const status = fs === void 0 ? await lstat(current) : await fs.lstat(current, { cwd: root }, signal);
+ 			signal.throwIfAborted();
+-			if (status.isSymbolicLink() || !status.isDirectory()) return void 0;
++			if (fs === void 0 ? status.isSymbolicLink() || !status.isDirectory() : status?.type !== "directory") return void 0;
+ 		} catch (_error) {
+ 			signal.throwIfAborted();
+ 			return;
+@@ -222,18 +225,18 @@
+ 	}
+ 	return absolute;
+ }
+-async function readWorkspaceRoot(absolute, signal) {
++async function readWorkspaceRoot(fs, absolute, signal) {
+ 	signal.throwIfAborted();
+-	const entries = await readdir(absolute, { withFileTypes: true });
++	const entries = fs === void 0 ? await readdir(absolute, { withFileTypes: true })
++		: (await fs.listDir(await fs.resolve(absolute, { signal }), signal)).map(entry => ({
++			name: entry.name, isDirectory: () => entry.type === "directory", isFile: () => entry.type === "file"
++		}));
+ 	signal.throwIfAborted();
+ 	return entries.sort((left, right) => compareText(left.name, right.name));
+ }
+-async function readDirectory(absolute, signal) {
+-	signal.throwIfAborted();
++async function readDirectory(fs, absolute, signal) {
+ 	try {
+-		const entries = await readdir(absolute, { withFileTypes: true });
+-		signal.throwIfAborted();
+-		return entries.sort((left, right) => compareText(left.name, right.name));
++		return await readWorkspaceRoot(fs, absolute, signal);
+ 	} catch (_error) {
+ 		/* v8 ignore start -- Windows chmod cannot make the unreadable-directory fixture fail readdir; POSIX behavior covers this fallback. */
+ 		signal.throwIfAborted();
+@@ -326,7 +329,7 @@
+ */
+ /** Local-filesystem owner of the file-reference discovery service. */
+ var LocalFileReferenceService = class extends FileReferenceService {
+-	static inject = ["agents", "workingDirectory"];
++	static inject = ["agents", "workingDirectory", "fs"];
+ 	static Config = z.object({
+ 		maxResults: z.number().step(1).min(1).default(20),
+ 		maxEntries: z.number().step(1).min(1).default(DEFAULT_FILE_SEARCH_MAX_ENTRIES),
+@@ -405,7 +408,7 @@
+ 			cached?.search.dispose();
+ 			cached = {
+ 				cwd,
+-				search: new WorkspaceFileSearch(cwd, this.config)
++				search: new WorkspaceFileSearch(cwd, this.config, ohosWorkspacePaths?.handles(cwd) ? this.ctx.fs : void 0)
+ 			};
+ 			this.searches.set(agent, cached);
+ 		}
+--- a/node_modules/@deepseek-ai/dsh-fs-local/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-fs-local/lib/index.js
+@@ -11,6 +11,79 @@
+ import * as fs from "node:fs/promises";
+ import { homedir } from "node:os";
+ import { fileOperation, fileOperationError, fileOperations } from "@deepseek-ai/dsh-util-file-operations";
++// Logical workspace paths never become host filesystem paths.
++const ohosWorkspacePaths = process.platform === "openharmony" ? globalThis[Symbol.for("dsh.go.ohos.workspace-paths")] : void 0;
++function ohosFileError(error, verb, displayPath, signal, directory = false) {
++	if (error instanceof FsError) return error;
++	const code = error?.code;
++	let kind = "FS_IO_ERROR", detail = directory ? "authorized workspace directory operation unavailable" : "authorized workspace read unavailable";
++	if (code === "ERR_WORKSPACE_DRAIN") detail = "workspace lease retirement was not confirmed";
++	else if (signal?.aborted || error?.name === "AbortError") return new FsError(`${verb} aborted`, "FS_ABORTED", { cause: error });
++	else if (error?.reason === "ERR_WORKSPACE_REAUTHORIZATION_REQUIRED") detail = "文件夹授权当前不可用，请在系统选择器中重新选择该文件夹。";
++	else if (directory && code === "ERR_WORKSPACE_NOT_DIRECTORY") { kind = "FS_NOT_DIRECTORY"; detail = "not a directory"; }
++	else if (code === "ENOENT" || code === "ENOTDIR") { kind = "FS_NOT_FOUND"; detail = "not found"; }
++	else if (!directory && (code === "EISDIR" || code === "ERR_WORKSPACE_NOT_REGULAR_FILE")) { kind = "FS_NOT_REGULAR_FILE"; detail = "not a regular file"; }
++	else if (code === "ERR_WORKSPACE_LIMIT") { kind = "FS_TOO_LARGE"; detail = directory ? "workspace directory exceeds the 10000 entry listing limit" : "workspace text exceeds the 64 MiB read limit"; }
++	else if (code === "EACCES" || code === "EPERM") { kind = "FS_PERMISSION_DENIED"; detail = directory ? "directory access denied" : "file access denied"; }
++	return new FsError(`cannot ${verb} "${displayPath}": ${detail}`, kind, { cause: error });
++}
++function ohosMutationError(error, verb, target, destination) {
++	const display = target.displayPath;
++	if (destination) {
++		const facts = error.workspaceMoveFacts;
++		const partial = error.workspaceMoveResult;
++		if (partial?.sourceDeleted === false && facts?.destination === "published" && facts.source === "not-deleted") return { ...partial, sourceFailure: { ...partial.sourceFailure, message: `${partial.sourceFailure.message}; resource cleanup could not be confirmed: ${error.message}` } };
++		if (facts?.destination === "published") throw new FsError(`destination "${destination.displayPath}" was written; source removal is ${facts.source}; resource/operation completion could not be confirmed: ${error.message}`, "FS_IO_ERROR", { cause: error });
++		if (facts?.destination === "partial") throw new FsError(`cannot finish creating "${destination.displayPath}": file may be incomplete; source removal was not attempted: ${error.message}`, "FS_IO_ERROR", { cause: error });
++		if (facts?.destination === "unknown" || facts?.source === "unknown") throw new FsError(`move status could not be confirmed for "${display}" to "${destination.displayPath}": ${error.message}`, "FS_IO_ERROR", { cause: error });
++		if (facts?.cleanupFailed) throw new FsError(`move was not committed; resource cleanup could not be confirmed: ${error.message}`, "FS_IO_ERROR", { cause: error });
++		error = facts ? error.cause : error;
++	} else {
++		if (error.workspaceEditState === "committed") throw new FsError(verb === "delete" ? `deleted "${display}", but resource cleanup failed: ${error.message}` : `saved "${display}", but post-save validation or resource cleanup failed: ${error.message}`, "FS_IO_ERROR", { cause: error });
++		if (error.workspaceEditState === "partial") {
++			const aborted = !error.workspaceEditCleanupFailed && (error.code === "ABORT_ERR" || error.code === "FS_ABORTED");
++			throw new FsError(`cannot finish creating "${display}": file may be incomplete; ${aborted ? "write aborted" : "operation or resource completion was not confirmed"}: ${error.message}`, aborted ? "FS_ABORTED" : "FS_IO_ERROR", { cause: error });
++		}
++		if (error.workspaceEditState === "unknown") throw new FsError(`${verb === "delete" ? "delete" : "save"} status for "${display}" could not be confirmed: ${error.message}`, "FS_IO_ERROR", { cause: error });
++		if (error.workspaceEditCleanupFailed) throw new FsError(`${verb} of "${display}" did not reach ${verb === "delete" ? "removal" : "publication"}; resource cleanup was not confirmed: ${error.message}`, "FS_IO_ERROR", { cause: error });
++	}
++	if (error instanceof FsError || error?.code === "ERR_FS_FILE_TOO_LARGE") throw error;
++	if (isAbortError(error)) throw new FsError(`${verb} aborted`, "FS_ABORTED", { cause: error });
++	if (error?.reason === "ERR_WORKSPACE_REAUTHORIZATION_REQUIRED") throw ohosFileError(error, verb, display);
++	const permission = error?.code === "EACCES" || error?.code === "EPERM";
++	throw new FsError(`cannot ${verb} "${display}": ${error?.message ?? String(error)}`, permission ? "FS_PERMISSION_DENIED" : "FS_IO_ERROR", { cause: error });
++}
++// The scope is acquired under the existing target locks and lasts through every
++// load/store operation, publication check and native resource retirement.
++async function ohosMutation(owner, target, verb, scope, action, destination) {
++	try {
++		return await scope(io => {
++			const channels = new Map([[String(target.targetKey), destination ? io.source : io]]);
++			if (destination) channels.set(String(destination.targetKey), io.destination);
++			const channel = path => {
++				const found = channels.get(String(path));
++				if (!found) throw new FsError("workspace operation escaped its checked targets", "FS_PERMISSION_DENIED");
++				return found;
++			};
++			const workspace = {
++				async probe(path) {
++					const info = await channel(path).probe();
++					return info === null ? null : { ...info, mode: BigInt(info.mode), isFile: () => info.type === "file" };
++				},
++				read: path => channel(path).read(),
++				openDiffInput: path => channel(path).openDiffInput(),
++				publish: (path, content, mode, options) => verb === "write" ? channel(path).writeWhole(content, mode, options) : channel(path).write(content, mode, options),
++				remove: path => channel(path).remove(),
++				beginCommit: () => io.beginCommit?.()
++			};
++			const files = fileOperations((request, signal) => localFileOperation(request, signal, { ...owner.internals, ohosWorkspace: workspace }), {
++				keyOf: real => real, pathOf: item => item.targetKey, cwd: owner.config.cwd,
++				expandPath: expandHomePrefix, basisMaxBytes: owner.config.diffBasisMaxBytes
++			});
++			return action(files);
++		});
++	} catch (error) { return ohosMutationError(error, verb, target, destination); }
++}
+ //#region lib/types/win32.js
+ /**
+ * Windows security-descriptor helpers for atomic local-file replacement. Koffi loads lazily so
+@@ -209,12 +282,15 @@
+ * @returns decoded text chunks in file order; chunk boundaries carry no meaning.
+ */
+ async function* streamWholeText(target, signal) {
+-	await statRegularFile(target, signal);
+-	const stream = createReadStream(target.targetKey, signal ? { signal } : {});
++	const logical = ohosWorkspacePaths?.handles(String(target.targetKey));
++	throwIfAborted(signal, "read");
++	if (!logical) await statRegularFile(target, signal);
++	const stream = logical ? ohosWorkspacePaths.readChunks(String(target.targetKey), signal) : createReadStream(target.targetKey, signal ? { signal } : {});
+ 	let tail = new Uint8Array(0);
+ 	let offset = 0;
+ 	try {
+ 		for await (const chunk of stream) {
++			if (logical) throwIfAborted(signal, "read");
+ 			const step = await localFileOperation({
+ 				op: "text",
+ 				bytes: chunk,
+@@ -227,6 +303,7 @@
+ 			offset += chunk.length;
+ 			yield step.text;
+ 		}
++		if (logical) throwIfAborted(signal, "read");
+ 		yield (await localFileOperation({
+ 			op: "text",
+ 			bytes: new Uint8Array(0),
+@@ -236,6 +313,7 @@
+ 			display: target.displayPath
+ 		})).text;
+ 	} catch (error) {
++		if (logical) throw ohosFileError(error, "read", target.displayPath, signal);
+ 		/* v8 ignore next -- a mid-stream abort needs cancellation racing an active read; pre-abort is caught by throwIfAborted. */
+ 		if (isAbortError(error)) throw new FsError("read aborted", "FS_ABORTED");
+ 		/* v8 ignore next -- needs a permission fault after a successful stat; Windows chmod cannot deny reads, POSIX covers it. */
+@@ -569,6 +647,7 @@
+ 	}
+ 	async watch(target, changed, signal) {
+ 		signal.throwIfAborted();
++		if (ohosWorkspacePaths?.handles(String(target.targetKey))) return super.watch(target, changed, signal);
+ 		const path = resolve(this.processPath(target));
+ 		const directory = (await this.stat(target, signal))?.type === "directory";
+ 		signal.throwIfAborted();
+@@ -640,7 +719,16 @@
+ 		};
+ 		return acquire(0);
+ 	}
+-	resolve(path, opts) {
++	async resolve(path, opts) {
++		throwIfAborted(opts?.signal, "resolve");
++		const cwd = opts?.cwd ?? this.config.cwd;
++		if (ohosWorkspacePaths?.handles(path) || ohosWorkspacePaths?.handles(cwd)) {
++			try {
++				const logical = await ohosWorkspacePaths.resolveFile(path, cwd, opts?.signal);
++				throwIfAborted(opts?.signal, "resolve");
++				return { targetKey: FsTargetKey(logical), displayPath: logical };
++			} catch (error) { throw ohosFileError(error, "resolve", path, opts?.signal); }
++		}
+ 		return this.files.resolve(path, opts);
+ 	}
+ 	processPath(target) {
+@@ -656,13 +744,41 @@
+ 		const path = relative(this.processPath(parent), this.processPath(child));
+ 		return path === "" || path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+ 	}
+-	stat(target, signal) {
++	async stat(target, signal) {
++		if (ohosWorkspacePaths?.handles(String(target.targetKey))) {
++			try {
++				throwIfAborted(signal, "stat");
++				const info = await ohosWorkspacePaths.statFile(String(target.targetKey), signal);
++				return info === undefined ? undefined : { ...info, version: FsVersion(info.version) };
++			} catch (error) { throw ohosFileError(error, "stat", target.displayPath, signal); }
++		}
+ 		return this.files.stat(target, signal);
+ 	}
+-	lstat(path, opts, signal) {
++	async lstat(path, opts, signal) {
++		throwIfAborted(signal, "lstat");
++		if (path.trim().length === 0) throw new FsError("file_path must be a non-empty string", "FS_NOT_FOUND");
++		const cwd = opts?.cwd ?? this.config.cwd;
++		if (ohosWorkspacePaths?.handles(path) || ohosWorkspacePaths?.handles(cwd)) {
++			try {
++				const logical = await ohosWorkspacePaths.resolveFile(path, cwd, signal);
++				const info = await ohosWorkspacePaths.lstatFile(logical, signal);
++				throwIfAborted(signal, "lstat");
++				return info === undefined ? undefined : { ...info, version: FsVersion(info.version) };
++			} catch (error) { throw ohosFileError(error, "lstat", path, signal, true); }
++		}
+ 		return this.files.lstat(path, opts, signal);
+ 	}
+-	readText(target, signal) {
++	async readText(target, signal) {
++		if (ohosWorkspacePaths?.handles(String(target.targetKey))) {
++			try {
++				throwIfAborted(signal, "read");
++				const raw = await ohosWorkspacePaths.readBuffer(String(target.targetKey), signal);
++				throwIfAborted(signal, "read");
++				if (raw.subarray(0, 8192).includes(0)) throw new FsError(`cannot read "${target.displayPath}": binary file`, "FS_NOT_TEXT");
++				try { return new TextDecoder("utf-8", { fatal: true }).decode(raw); }
++				catch (error) { throw new FsError(`cannot read "${target.displayPath}": invalid UTF-8 text`, "FS_NOT_TEXT", { cause: error }); }
++			} catch (error) { throw ohosFileError(error, "read", target.displayPath, signal); }
++		}
+ 		return this.files.readText(target, signal);
+ 	}
+ 	streamText(target, signal) {
+@@ -671,36 +787,78 @@
+ 			targetKey: target.targetKey
+ 		}, signal));
+ 	}
+-	readBytes(target, signal, maxBytes) {
++	async readBytes(target, signal, maxBytes) {
++		if (ohosWorkspacePaths?.handles(String(target.targetKey))) {
++			try {
++				throwIfAborted(signal, "read");
++				const logical = String(target.targetKey);
++				const info = await ohosWorkspacePaths.statFile(logical, signal);
++				if (info === undefined) throw new FsError(`cannot read "${target.displayPath}": not found`, "FS_NOT_FOUND");
++				if (info.type !== "file") throw new FsError(`cannot read "${target.displayPath}": not a regular file`, "FS_NOT_REGULAR_FILE");
++				if (info.size > maxBytes) throw new FsError(`cannot read "${target.displayPath}": ${info.size} bytes exceeds the ${maxBytes}-byte limit`, "FS_TOO_LARGE");
++				await this.internals.inspectReadBytesAfterStat?.({ displayPath: target.displayPath, targetKey: target.targetKey });
++				const raw = await ohosWorkspacePaths.readWindow(logical, { offset: 0, length: maxBytes + 1 }, signal);
++				throwIfAborted(signal, "read");
++				if (raw.length > maxBytes) throw new FsError(`cannot read "${target.displayPath}": content exceeds the ${maxBytes}-byte limit`, "FS_TOO_LARGE");
++				return raw;
++			} catch (error) { throw ohosFileError(error, "read", target.displayPath, signal); }
++		}
+ 		return this.files.readBytes(target, signal, maxBytes);
+ 	}
+ 	async readByteRange(target, range, signal) {
++		if (ohosWorkspacePaths?.handles(String(target.targetKey))) {
++			try { return await ohosWorkspacePaths.readWindow(String(target.targetKey), range, signal); }
++			catch (error) { throw ohosFileError(error, "read", target.displayPath, signal); }
++		}
+ 		return readByteWindow({
+ 			displayPath: target.displayPath,
+ 			targetKey: target.targetKey
+ 		}, range, signal);
+ 	}
+-	listDir(target, signal) {
++	async listDir(target, signal) {
++		if (ohosWorkspacePaths?.handles(String(target.targetKey))) {
++			try {
++				throwIfAborted(signal, "list");
++				const entries = await ohosWorkspacePaths.listDirectory(String(target.targetKey), signal);
++				throwIfAborted(signal, "list");
++				return entries.map(entry => ({ name: entry.name, type: entry.type,
++					target: { targetKey: FsTargetKey(entry.logicalPath), displayPath: entry.logicalPath },
++					...entry.version !== undefined ? { version: FsVersion(entry.version) } : {},
++					...entry.size !== undefined ? { size: entry.size } : {} }));
++			} catch (error) { throw ohosFileError(error, "list", target.displayPath, signal, true); }
++		}
+ 		return this.files.listDir(target, signal);
+ 	}
+-	writeText(target, content, expected, signal) {
+-		return this.withLock(target.targetKey, () => this.files.writeText(target, content, expected, signal));
+-	}
+-	writeBytes(target, data, expected, signal) {
+-		return this.withLock(target.targetKey, () => this.files.writeBytes(target, data, expected, signal));
+-	}
+-	editText(target, edit, expected, signal) {
+-		return this.withLock(target.targetKey, () => this.files.editText(target, edit, expected, signal));
+-	}
+-	patchText(target, hunks, expected, signal) {
+-		return this.withLock(target.targetKey, () => this.files.patchText(target, hunks, expected, signal));
+-	}
+-	deleteFile(target, expected, signal) {
+-		return this.withLock(target.targetKey, () => this.files.deleteFile(target, expected, signal));
++	writeText(target, content, expected, signal, withWorkspace) {
++		return this.withLock(target.targetKey, () => withWorkspace
++			? ohosMutation(this, target, "write", withWorkspace, files => files.writeText(target, content, expected, signal))
++			: this.files.writeText(target, content, expected, signal));
++	}
++	writeBytes(target, data, expected, signal, withWorkspace) {
++		return this.withLock(target.targetKey, () => withWorkspace
++			? ohosMutation(this, target, "write", withWorkspace, files => files.writeBytes(target, data, expected, signal))
++			: this.files.writeBytes(target, data, expected, signal));
++	}
++	editText(target, edit, expected, signal, withWorkspace) {
++		return this.withLock(target.targetKey, () => withWorkspace
++			? ohosMutation(this, target, "edit", withWorkspace, files => files.editText(target, edit, expected, signal))
++			: this.files.editText(target, edit, expected, signal));
++	}
++	patchText(target, hunks, expected, signal, withWorkspace) {
++		return this.withLock(target.targetKey, () => withWorkspace
++			? ohosMutation(this, target, "patch", withWorkspace, files => files.patchText(target, hunks, expected, signal))
++			: this.files.patchText(target, hunks, expected, signal));
++	}
++	deleteFile(target, expected, signal, withWorkspace) {
++		return this.withLock(target.targetKey, () => withWorkspace
++			? ohosMutation(this, target, "delete", withWorkspace, files => files.deleteFile(target, expected, signal))
++			: this.files.deleteFile(target, expected, signal));
+ 	}
+-	async moveFile(source, destination, options, signal) {
++	async moveFile(source, destination, options, signal, withWorkspace) {
+ 		if (source.targetKey === destination.targetKey) throw new FsError(`cannot move "${source.displayPath}" to itself`, "FS_SAME_TARGET");
+-		return this.withLocks([source.targetKey, destination.targetKey], () => this.files.moveFile(source, destination, options, signal));
++		return this.withLocks([source.targetKey, destination.targetKey], () => withWorkspace
++			? ohosMutation(this, source, "move", withWorkspace, files => files.moveFile(source, destination, options, signal), destination)
++			: this.files.moveFile(source, destination, options, signal));
+ 	}
+ };
+ //#endregion
+--- a/node_modules/@deepseek-ai/dsh-fs-sandbox/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-fs-sandbox/lib/index.js
+@@ -1,3 +1,4 @@
++const ohosWorkspaceEdit = process.platform === "openharmony" ? globalThis[Symbol.for("dsh.go.ohos.workspace-edit")] : void 0;
+ import { LocalFileSystem } from "@deepseek-ai/dsh-fs-local";
+ import { FsError, fsErrorFromErrno } from "@deepseek-ai/dsh-fs";
+ import { writableRoots } from "@deepseek-ai/dsh-sandbox";
+@@ -135,7 +136,9 @@
+ 	* @returns the write outcome from the inherited backend.
+ 	*/
+ 	async writeText(target, content, expected, signal, sandboxPolicy) {
+-		return super.writeText(await this.checkedTarget(target, sandboxPolicy), content, expected, signal);
++		const policy = sandboxPolicy ?? this.ctx.sandboxPolicy.resolve();
++		const fresh = await this.checkedTarget(target, policy);
++		return super.writeText(fresh, content, expected, signal, ohosWorkspaceEdit?.workspaceEditScope(fresh, policy, signal));
+ 	}
+ 	/**
+ 	* Fence the byte write by the per-call policy, then delegate to the inherited
+@@ -149,7 +152,9 @@
+ 	* @returns the write outcome from the inherited backend.
+ 	*/
+ 	async writeBytes(target, data, expected, signal, sandboxPolicy) {
+-		return super.writeBytes(await this.checkedTarget(target, sandboxPolicy), data, expected, signal);
++		const policy = sandboxPolicy ?? this.ctx.sandboxPolicy.resolve();
++		const fresh = await this.checkedTarget(target, policy);
++		return super.writeBytes(fresh, data, expected, signal, ohosWorkspaceEdit?.workspaceEditScope(fresh, policy, signal));
+ 	}
+ 	/**
+ 	* Fence the edit by the per-call policy, then delegate to the inherited
+@@ -163,30 +168,37 @@
+ 	* @returns the edit outcome from the inherited backend.
+ 	*/
+ 	async editText(target, edit, expected, signal, sandboxPolicy) {
+-		return super.editText(await this.checkedTarget(target, sandboxPolicy), edit, expected, signal);
++		const policy = sandboxPolicy ?? this.ctx.sandboxPolicy.resolve();
++		const fresh = await this.checkedTarget(target, policy);
++		return super.editText(fresh, edit, expected, signal, ohosWorkspaceEdit?.workspaceEditScope(fresh, policy, signal));
+ 	}
+ 	/**
+ 	* Fence the mutation before delegating to the local provider.
+ 	* @param sandboxPolicy - per-call mode and workspace root; omit for the deployment fallback.
+ 	*/
+ 	async patchText(target, hunks, expected, signal, sandboxPolicy) {
+-		return super.patchText(await this.checkedTarget(target, sandboxPolicy), hunks, expected, signal);
++		const policy = sandboxPolicy ?? this.ctx.sandboxPolicy.resolve();
++		const fresh = await this.checkedTarget(target, policy);
++		return super.patchText(fresh, hunks, expected, signal, ohosWorkspaceEdit?.workspaceEditScope(fresh, policy, signal));
+ 	}
+ 	/**
+ 	* Fence the mutation before delegating to the local provider.
+ 	* @param sandboxPolicy - per-call mode and workspace root; omit for the deployment fallback.
+ 	*/
+ 	async deleteFile(target, expected, signal, sandboxPolicy) {
+-		return super.deleteFile(await this.checkedTarget(target, sandboxPolicy), expected, signal);
++		const policy = sandboxPolicy ?? this.ctx.sandboxPolicy.resolve();
++		const fresh = await this.checkedTarget(target, policy);
++		return super.deleteFile(fresh, expected, signal, ohosWorkspaceEdit?.workspaceEditScope(fresh, policy, signal));
+ 	}
+ 	/**
+ 	* Fence the mutation before delegating to the local provider.
+ 	* @param sandboxPolicy - per-call mode and workspace root; omit for the deployment fallback.
+ 	*/
+ 	async moveFile(source, destination, options, signal, sandboxPolicy) {
+-		const checkedSource = await this.checkedTarget(source, sandboxPolicy);
+-		const checkedDestination = await this.checkedTarget(destination, sandboxPolicy);
+-		return super.moveFile(checkedSource, checkedDestination, options, signal);
++		const policy = sandboxPolicy ?? this.ctx.sandboxPolicy.resolve();
++		const checkedSource = await this.checkedTarget(source, policy);
++		const checkedDestination = await this.checkedTarget(destination, policy);
++		return super.moveFile(checkedSource, checkedDestination, options, signal, ohosWorkspaceEdit?.workspaceMoveScope(checkedSource, checkedDestination, policy, signal));
+ 	}
+ 	/**
+ 	* Enforce the per-call policy against `target` and return the EXACT target the
+--- a/node_modules/@deepseek-ai/dsh-http-proxy/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-http-proxy/lib/index.js
+@@ -394,7 +394,59 @@
+ * @param options - optional dispatcher overrides; `allowH2` unset keeps undici's own default.
+ * @returns the dispatcher to install, owning every per-origin agent its factory created.
+ */
++function ohosNetwork() {
++	if (process.platform !== "openharmony" && globalThis[Symbol.for("dsh.go.ohos.sim")] !== true) return void 0;
++	const network = globalThis[Symbol.for("dsh.go.ohos.net")];
++	if (!network) throw Object.assign(new Error("OHOS network preload is required"), { code: "ERR_OHOS_NET_PRELOAD_MISSING" });
++	return network;
++}
+ async function createPolicyDispatcher(policy, options = {}) {
++	const network = ohosNetwork();
++	if (network) {
++		const dispatchers = new Map();
++		const retiring = new Map();
++		const retirementFailures = [];
++		let closed = false;
++		return {
++			[Symbol.for("dsh.go.ohos.lifecycle.transport")]: {
++				protocolVersion: 1,
++				renew() {
++					if (closed) throw Object.assign(new Error("HTTP policy owner is closed"), { code: "UND_ERR_CLOSED" });
++					const previous = [...dispatchers.values()];
++					dispatchers.clear();
++					for (const dispatcher of previous) {
++						const completion = dispatcher.close();
++						retiring.set(dispatcher, completion);
++						completion.then(() => retiring.delete(dispatcher), (error) => {
++							retiring.delete(dispatcher);
++							retirementFailures.push(typeof error?.code === "string" ? error.code : "ERR_OHOS_TRANSPORT_CLOSE");
++							if (retirementFailures.length > 16) retirementFailures.shift();
++						});
++					}
++				},
++				status: () => ({ retiredInFlight: retiring.size, retirementFailures: [...retirementFailures] })
++			},
++			dispatch(options, handler) {
++				if (closed) {
++					const error = Object.assign(new Error("HTTP transport is closed"), { code: "UND_ERR_CLOSED" });
++					queueMicrotask(() => {
++						if (typeof handler.onResponseError === "function") handler.onResponseError(null, error);
++						else handler.onError(error);
++					});
++					return false;
++				}
++				const proxy = proxyForUrl(policy, new URL(options.origin));
++				let dispatcher = dispatchers.get(proxy);
++				if (!dispatcher) {
++					dispatcher = network.createDispatcher({ proxyEnv: proxy === void 0 ? {} : { http_proxy: proxy, https_proxy: proxy, no_proxy: "" } });
++					dispatchers.set(proxy, dispatcher);
++				}
++				return dispatcher.dispatch(options, handler);
++			},
++			close() { closed = true; return Promise.all([...dispatchers.values()].map((dispatcher) => dispatcher.close()).concat([...retiring.values()])); },
++			destroy(error) { closed = true; return Promise.all([...dispatchers.values(), ...retiring.keys()].map((dispatcher) => dispatcher.destroy(error))); }
++		};
++	}
+ 	const { Agent, Pool, ProxyAgent } = await import("undici");
+ 	const h2 = h2Options(options);
+ 	return new Agent({
+@@ -431,6 +483,31 @@
+ * @returns a disposer restoring the previous dispatcher, policy, and environment, then closing the agent.
+ */
+ async function installGlobalProxy(policy, options = {}) {
++	const network = ohosNetwork();
++	if (network) {
++		if (!network.globalDispatcherApi) throw Object.assign(new Error("OHOS DSH network bootstrap is required before proxy installation"), { code: "ERR_OHOS_NET_BOOTSTRAP_REQUIRED" });
++		const { getGlobalDispatcher, setGlobalDispatcher } = network.globalDispatcherApi;
++		const previousDispatcher = getGlobalDispatcher();
++		const previousNetworkDispatcher = network.dispatcher;
++		const previousPolicy = active;
++		const previousInstalled = installed;
++		const restoreEnv = policy.source === "none"
++			? inheritedProxyEnv === void 0 ? void 0 : writeProxyEnv(inheritedProxyEnv)
++			: applyPolicyEnv(policy);
++		const agent = await createPolicyDispatcher(policy, options);
++		setGlobalDispatcher(agent);
++		network.dispatcher = agent;
++		active = policy;
++		installed = agent;
++		return async () => {
++			setGlobalDispatcher(previousDispatcher);
++			network.dispatcher = previousNetworkDispatcher;
++			active = previousPolicy;
++			installed = previousInstalled;
++			restoreEnv?.();
++			await agent.close();
++		};
++	}
+ 	const previousPolicy = active;
+ 	if (policy.source === "none") {
+ 		if (previousPolicy === void 0) {
+@@ -554,6 +631,7 @@
+ */
+ async function createRouteDispatcher(env, options = {}) {
+ 	const { policy } = resolveProxyPolicy(env);
++	if (ohosNetwork()) return createPolicyDispatcher(policy, options);
+ 	return policy.source === "none" ? await (async () => {
+ 		const { Agent } = await import("undici");
+ 		return new Agent(h2Options(options));
+--- a/node_modules/@deepseek-ai/dsh-jobs-local/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-jobs-local/lib/index.js
+@@ -512,6 +512,11 @@
+ 		});
+ 		return id;
+ 	}
++	/** Whether any authoritative job record is still running or stopping. */
++	hasActiveJobs() {
++		for (const job of this.store.values()) if (job.status === "running" || job.status === "stopping") return true;
++		return false;
++	}
+ 	list(caller) {
+ 		return [...this.store.values()].filter((job) => job.owner === void 0 || job.owner.id === caller).map((job) => this.view(job));
+ 	}
+--- a/node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js
+@@ -1417,6 +1417,7 @@
+ 	return false;
+ }
+ function textOnlyContext(options, supportsMidConvoSystemMessages, onReplayDegrade, prefixDigests) {
++	options.signal?.throwIfAborted();
+ 	assertSupportedHistory(options.messages);
+ 	const split = splitSystemPrompt(options);
+ 	const toolNames = /* @__PURE__ */ new Map();
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js
+@@ -234,13 +234,21 @@
+ * @param authProvider - optional passive OAuth token and refresh callbacks.
+ * @returns an unstarted MCP transport (stdio or Streamable HTTP).
+ */
+-function createTransport(config, fetch, authProvider) {
++function ohosMcpSpawn(ctx, config) {
++	if (process.platform !== "openharmony" || config.transport !== "stdio") return;
++	const subprocess = typeof ctx.get === "function" ? ctx.get("subprocess") : ctx.subprocess;
++	const spawn = subprocess?.pluginProcess?.spawn;
++	if (typeof spawn !== "function") throw Object.assign(new Error(`mcp-client(${config.serverName}): [ERR_OHOS_NO_SPAWN] App 内命令服务尚未就绪；请启用 Node Worker/Linux 命令后端，或改用 streamable-http MCP。`), { code: "ERR_OHOS_NO_SPAWN" });
++	return spawn;
++}
++function createTransport(config, fetch, authProvider, spawn) {
+ 	switch (config.transport) {
+ 		case "stdio": return new StdioClientTransport({
+ 			command: config.command,
+ 			args: config.args,
+ 			env: buildChildEnv(config.env),
+-			cwd: config.cwd
++			cwd: config.cwd,
++			spawn
+ 		});
+ 		case "streamable-http": return new StreamableHTTPClientTransport(new URL(config.url), {
+ 			requestInit: { headers: config.headers },
+@@ -268,7 +276,8 @@
+ 	started = false;
+ 	closeObserved = false;
+ 	closing;
+-	constructor(client, closeTimeoutMs, diagnostic) {
++	constructor(client, closeTimeoutMs, diagnostic, resolveSpawn) {
++		this.resolveSpawn = resolveSpawn;
+ 		this.client = client;
+ 		this.closeTimeoutMs = closeTimeoutMs;
+ 		this.diagnostic = diagnostic;
+@@ -286,7 +295,7 @@
+ 		const transport = this.transport = createTransport(config, fetch, authProvider === void 0 ? void 0 : {
+ 			token: () => this.run(() => authProvider.token()),
+ 			onUnauthorized: (context) => this.run(() => authProvider.onUnauthorized(context))
+-		});
++		}, this.resolveSpawn?.());
+ 		const close = transport.close.bind(transport);
+ 		let closing;
+ 		transport.close = () => closing ??= close();
+@@ -1559,7 +1568,7 @@
+ 				}
+ 			} }
+ 		});
+-		const record = { wire: new McpGeneration(client, config.closeTimeoutMs, (error) => diagnostic(error, "cleanup")) };
++		const record = { wire: new McpGeneration(client, config.closeTimeoutMs, (error) => diagnostic(error, "cleanup"), () => ohosMcpSpawn(ctx, config)) };
+ 		current = record;
+ 		status.opened();
+ 		status.update({
+@@ -2654,7 +2663,7 @@
+ 		capabilities: {},
+ 		versionNegotiation: { mode: "auto" }
+ 	});
+-	const generation = new McpGeneration(client, config.closeTimeoutMs, (error) => binding.diagnostic(error, "cleanup"));
++	const generation = new McpGeneration(client, config.closeTimeoutMs, (error) => binding.diagnostic(error, "cleanup"), () => ohosMcpSpawn(ctx, config));
+ 	const abort = () => {
+ 		generation.close();
+ 	};
+@@ -2862,6 +2871,7 @@
+ * @returns startup readiness after connection and initial tool discovery settle.
+ */
+ async function apply(ctx, config) {
++	ohosMcpSpawn(ctx, config);
+ 	if (hasOAuthWithAuthorizationHeader(config)) throw new Error("MCP OAuth and an Authorization header cannot be configured together");
+ 	const oauth = config.transport === "streamable-http" && config.oauth !== void 0 ? new McpOAuthCredentials(ctx, config.oauth) : void 0;
+ 	const reconnect = resolveReconnectPolicy(config.reconnect, `mcp-client(${config.serverName}): reconnect`);
+--- a/node_modules/@deepseek-ai/dsh-plugin-manager/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-plugin-manager/lib/index.js
+@@ -10,7 +10,7 @@
+ import { Remote, RemoteError, TypertRemoteService, remoteErrorOf } from "@deepseek-ai/dsh-typert-protocol";
+ import { DetailFailure, NPM_FILE_SOURCES, detailImage, detailImageResponse, languageChain, localFiles, npmFileSourceOrder, npmFiles, readPackageDocument } from "@deepseek-ai/dsh-plugin-detail";
+ import { MAX_TIMER_DELAY_MS } from "@deepseek-ai/dsh-timeout";
+-import { PROFILE_COMPATIBILITY_FILENAME, ResolutionRestartRequired, UnsupportedBundlePlatformError, assertBundlePlatform, bundlePatchPaths, composeEntries, evaluatePluginCompatibility, getDshRuntimeVersion, loadOptionalPatches, loadOverlayPatches, pluginCompatibilityWarning, readBundlePatches, readPluginMeta, readProfileCompatibility, readProfileManifest, readProfilePatches, readProfileVersionExemptions, resolveBundleDir, resolveProfileDir, setProfileVersionExemption, validatePluginVersionExemption } from "@deepseek-ai/dsh-app-boot";
++import { PROFILE_COMPATIBILITY_FILENAME, ResolutionRestartRequired, UnsupportedBundlePlatformError, assertBundlePlatform, bundlePatchPaths, composeEntries, evaluatePluginCompatibility, getDshRuntimeVersion, loadOptionalPatches, loadOverlayPatches, pluginCompatibilityWarning, readBundlePatches, readPluginMeta, readProfileCompatibility, readProfileManifest, readProfilePatches, reconcileProfilePatches, readProfileVersionExemptions, resolveBundleDir, resolveProfileDir, setProfileVersionExemption, validatePluginVersionExemption } from "@deepseek-ai/dsh-app-boot";
+ import { pluginEntryId, readPluginInventory } from "@deepseek-ai/dsh-host-plugin-inventory";
+ import { OFFICIAL_ON_DEMAND_CATALOG, OPTIONAL_BUNDLES, PROTECTED_PLUGINS } from "@deepseek-ai/dsh-official-bundles";
+ import { once } from "node:events";
+@@ -23,6 +23,15 @@
+ import { HarnessError } from "@deepseek-ai/dsh-error";
+ import { createUserMessage } from "@deepseek-ai/dsh-llm";
+ import hostedGitInfo from "hosted-git-info";
++import { Context } from "@deepseek-ai/cordis";
++const OHOS_PLUGIN_INSTALL_MESSAGE = "[OHOS_PLUGIN_INSTALL_UNAVAILABLE] 鸿蒙本机不支持安装、更新或卸载插件包；可启停随包插件，或连接电脑管理插件。";
++const OHOS_PLUGIN_UNSUPPORTED_MESSAGE = "[OHOS_PLUGIN_UNSUPPORTED] 鸿蒙本机仅支持注册表纯 JS 包，不运行安装脚本；其他包请交给已连接的电脑安装。";
++function requirePackageManager() {
++	if (process.platform === "openharmony") throw Object.assign(new Error(OHOS_PLUGIN_INSTALL_MESSAGE), { code: "ERR_OHOS_PLUGIN_INSTALL_UNAVAILABLE" });
++}
++function ohosPluginPackages() {
++	return process.platform === "openharmony" ? globalThis[Symbol.for("dsh.go.ohos.plugins")] : void 0;
++}
+ //#region lib/types/bundle-detail.js
+ /**
+ * Detail documents of profile bundles: an installed bundle's `meta.detail` file or README from its directory, and an
+@@ -749,6 +758,9 @@
+ * The diagnostic file is closed on return or rejection, including preparation and spawn failures.
+ */
+ async function runProfilePnpm(context, args, options) {
++	const backend = ohosPluginPackages();
++	if (backend !== void 0) return backend.run(context, args, options);
++	requirePackageManager();
+ 	const env_1 = {
+ 		stack: [],
+ 		error: void 0,
+@@ -1116,6 +1128,9 @@
+ * @returns The registry URL as pnpm printed it, or null when pnpm did not answer with one.
+ */
+ async function readProfileRegistry(dir, options) {
++	const backend = ohosPluginPackages();
++	if (backend !== void 0) return backend.registry(dir, options);
++	requirePackageManager();
+ 	const result = await execa(options.command ?? "pnpm", [
+ 		...options.args ?? [],
+ 		"config",
+@@ -1155,6 +1170,9 @@
+ * @returns pnpm's exit, output, and how the lookup ended.
+ */
+ async function viewProfilePackage(dir, spec, options) {
++	const backend = ohosPluginPackages();
++	if (backend !== void 0) return backend.view(dir, spec, options);
++	requirePackageManager();
+ 	const result = await execa(options.command ?? "pnpm", [
+ 		...options.args ?? [],
+ 		"view",
+@@ -2803,7 +2821,7 @@
+ 			return {
+ 				...this.configuredRegistries,
+ 				fallbackRegistries: [...this.configuredRegistries.fallbackRegistries],
+-				resolved: await readProfileRegistry(this.profile.dir, {
++				resolved: process.platform === "openharmony" && ohosPluginPackages() === void 0 ? null : await readProfileRegistry(this.profile.dir, {
+ 					...this.profile.packageManager ?? { command: this.pnpmCommand },
+ 					timeoutMs: this.inspectTimeoutMs
+ 				})
+@@ -2816,6 +2834,7 @@
+ 		* @returns The package the spec names, or why it is refused.
+ 		*/
+ 		async inspect(spec, options, signal) {
++			if (process.platform === "openharmony" && ohosPluginPackages() === void 0) return refused("unknown", OHOS_PLUGIN_INSTALL_MESSAGE);
+ 			let parsed;
+ 			try {
+ 				parsed = parseInstallSpec(spec);
+@@ -2824,6 +2843,7 @@
+ 				if (!(error instanceof InvalidInstallSpecError)) throw error;
+ 				return refused("invalid-spec", error.reason);
+ 			}
++			if (process.platform === "openharmony" && parsed.kind !== "registry") return refused("invalid-spec", "鸿蒙本机仅支持注册表中的纯 JS 插件；Git、本地路径和直接归档请交给已连接的电脑安装。");
+ 			const manifest = readProfileManifest("dsh", this.profile.dir);
+ 			const installation = JSON.parse(readFileSync(this.profile.installAnchor, "utf8"));
+ 			const known = new Set([
+@@ -3028,6 +3048,11 @@
+ 				code: "invalid-spec",
+ 				diagnostic: target
+ 			});
++			const backend = ohosPluginPackages();
++			if (process.platform === "openharmony" && (backend === void 0 || target.kind !== "registry" || options?.approvedBuilds?.length > 0)) return refusedBefore({
++				code: "operation-error",
++				diagnostic: backend === void 0 ? OHOS_PLUGIN_INSTALL_MESSAGE : OHOS_PLUGIN_UNSUPPORTED_MESSAGE
++			});
+ 			const { bundle } = target;
+ 			if (semver.valid(version) === null || !semver.gt(version, from)) return refusedBefore({
+ 				code: "invalid-spec",
+@@ -3077,7 +3102,7 @@
+ 					approvedBuilds: approved
+ 				};
+ 			};
+-			if (this.ownerContext.get("hmr") === void 0) {
++			if (this.ownerContext.get("hmr") === void 0 || backend !== void 0) {
+ 				const refusal = await approve();
+ 				if (refusal !== void 0) return refusedBefore(refusal);
+ 				announce("installing");
+@@ -3259,6 +3284,9 @@
+ 		* @returns The parsed answer and the registry that gave it, or the last refusal, with every registry asked.
+ 		*/
+ 		async askRegistries(spec, fields, plan, parsed, signal) {
++			if (process.platform === "openharmony" && ohosPluginPackages() === void 0) return {
++				status: "refused", problem: "unknown", reason: OHOS_PLUGIN_INSTALL_MESSAGE, attempts: []
++			};
+ 			const attempts = [];
+ 			for (const [index, registry] of plan.entries()) {
+ 				const view = await viewProfilePackage(this.profile.dir, spec, {
+@@ -3375,6 +3403,12 @@
+ 		}
+ 		// Keep update preconditions out of the SRC Remote signature.
+ 		installBundleWithPrecondition(spec, options, expectedInstalled) {
++			const backend = ohosPluginPackages();
++			if (process.platform === "openharmony" && (backend === void 0 || !backend.accepts(spec) || options?.approvedBuilds?.length > 0)) return Promise.resolve({
++				stage: "install", target: spec, enabled: options?.enabled !== false,
++				changed: false, application: "failed",
++				error: { code: "operation-error", diagnostic: backend === void 0 ? OHOS_PLUGIN_INSTALL_MESSAGE : OHOS_PLUGIN_UNSUPPORTED_MESSAGE }
++			});
+ 			const requestId = options?.requestId;
+ 			const control = {
+ 				abort: new AbortController(),
+@@ -3398,7 +3432,7 @@
+ 				const before = readProfileManifest("dsh", this.profile.dir).dependencies ?? {};
+ 				if (expectedInstalled !== void 0) this.assertInstalledVersion(expectedInstalled.name, expectedInstalled.version);
+ 				const known = specPackageName(spec, before, this.profile.dir);
+-				if (this.ownerContext.get("hmr") !== void 0 && known !== void 0 && Object.hasOwn(before, known)) throw new ManagementFailure("already-installed");
++				if (this.ownerContext.get("hmr") !== void 0 && known !== void 0 && Object.hasOwn(before, known) && !(backend !== void 0 && expectedInstalled !== void 0)) throw new ManagementFailure("already-installed");
+ 				if (options?.approvedBuilds !== void 0) {
+ 					await approveBuilds(this.profile.dir, options.approvedBuilds);
+ 					result.approvedBuilds = options.approvedBuilds;
+@@ -3544,6 +3578,10 @@
+ 						? bundleSelection(readProfileManifest("dsh", this.profile.dir)).includes(name)
+ 						: options?.enabled !== false;
+ 					if (activate) await this.selectBundle(name, true);
++					if (backend !== void 0 && Object.hasOwn(before, name)) {
++						result.restartReason = "package-moved";
++						return;
++					}
+ 					if (Object.hasOwn(before, name) && this.ownerContext.get("hmr") === void 0) return;
+ 					const selected = bundleSelection(readProfileManifest("dsh", this.profile.dir)).includes(name);
+ 					Object.assign(result, await this.publishAndReload(selected ? this.bundleRows(name).map((row) => row.id) : []));
+@@ -3597,6 +3635,10 @@
+ 		}
+ 		// The update owns this snapshot; it is not a Remote argument.
+ 		removeBundleWithSelection(name, selection) {
++			if (process.platform === "openharmony" && ohosPluginPackages() === void 0) return Promise.resolve({
++				stage: "remove", target: name, changed: false, application: "failed",
++				error: { code: "operation-error", diagnostic: OHOS_PLUGIN_INSTALL_MESSAGE }
++			});
+ 			return this.change(async (result) => {
+ 				if (!await this.configure(async () => {
+ 					const bundle = this.listing(new Set([name])).find((item) => item.name === name);
+@@ -3747,6 +3789,7 @@
+ 		}
+ 		/** Put the profile files back; pnpm has exited by the time this runs. */
+ 		async restoreFiles(files) {
++			ohosPluginPackages()?.restore(this.profile.dir);
+ 			for (const [path, content] of files) if (content === void 0) await rm(path, { force: true });
+ 			else await writeFileAtomic(path, content, { mode: 384 });
+ 		}
+@@ -3865,7 +3908,9 @@
+ 			try {
+ 				settled = await withFileLock(join(this.profile.dir, "package.json"), async () => {
+ 					if (this.abort.signal.aborted) throw new PluginManagerError("plugin-manager: the manager is disposed; retry after the Host reloads it", "PLUGIN_MANAGER_UNAVAILABLE");
++					ohosPluginPackages()?.recoverProfile(this.profile.dir);
+ 					const before = this.diskState();
++					let packageTransaction, previousPatches, previousActiveIds;
+ 					const result = {
+ 						...request,
+ 						changed: false,
+@@ -3881,6 +3926,11 @@
+ 						if (isCancelled?.()) throw new InstallCancelledError();
+ 						this.abort.signal.throwIfAborted();
+ 						if (active !== void 0) throw new Error(active);
++						if (reason === "install" || reason === "remove") packageTransaction = ohosPluginPackages()?.begin(this.profile);
++						if (packageTransaction !== void 0 && this.ownerContext.get("hmr") !== void 0) {
++							previousPatches = readProfilePatches("dsh", this.profile);
++							previousActiveIds = [...this.ctx.loader.entries()].filter((entry) => entry.fiber?.state === 2).map((entry) => entry.options.id);
++						}
+ 						const outcome = await operation(result);
+ 						if (outcome !== void 0) result.application = outcome;
+ 						else if (result.application === "applied" && result.restartReason !== void 0) result.application = "restart-required";
+@@ -3891,6 +3941,27 @@
+ 							result.error = managementError(error);
+ 						}
+ 					}
++					if (packageTransaction !== void 0) {
++						try {
++							const committed = result.application !== "failed" && result.application !== "cancelled";
++							packageTransaction.finish(committed);
++							if (!committed && reason === "remove" && this.ownerContext.get("hmr") !== void 0) await this.configure(() => this.reload());
++						} catch (error) {
++							result.application = "failed";
++							result.error = managementError(error);
++							if (previousPatches !== void 0) {
++								try {
++									if (reason === "remove") {
++										try { ohosPluginPackages()?.recoverProfile(this.profile.dir); }
++										catch (diskError) { result.error = managementError(new Error(`${messageOf(error)}\nDisk plugin rollback failed: ${messageOf(diskError)}`)); }
++									}
++									result.warnings = await this.configure(() => reconcileProfilePatches(this.ownerContext[Context.root], previousPatches, "dsh", previousActiveIds));
++								} catch (rollbackError) {
++									result.error = managementError(new Error(`${result.error?.diagnostic ?? messageOf(error)}\nLive plugin rollback failed: ${messageOf(rollbackError)}`));
++								}
++							}
++						}
++					}
+ 					if (result.application !== "restart-required") delete result.restartReason;
+ 					result.changed = before !== this.diskState();
+ 					this.ownerContext.emit("plugin-manager/changed", { reason });
+--- a/node_modules/@deepseek-ai/dsh-plugin-manager/lib/types/operations.js
++++ b/node_modules/@deepseek-ai/dsh-plugin-manager/lib/types/operations.js
+@@ -51,6 +51,10 @@
+     return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
+ });
+ /** Shared profile package operations used by dsh plugin and the running manager. */
++const OHOS_PLUGIN_INSTALL_MESSAGE = "[OHOS_PLUGIN_INSTALL_UNAVAILABLE] 鸿蒙本机不支持安装、更新或卸载插件包；可启停随包插件，或连接电脑管理插件。";
++function requirePackageManager() {
++	if (process.platform === "openharmony") throw Object.assign(new Error(OHOS_PLUGIN_INSTALL_MESSAGE), { code: "ERR_OHOS_PLUGIN_INSTALL_UNAVAILABLE" });
++}
+ import { once } from 'node:events';
+ import { StringDecoder } from 'node:string_decoder';
+ import { existsSync, readFileSync } from 'node:fs';
+@@ -317,6 +321,7 @@
+  * The diagnostic file is closed on return or rejection, including preparation and spawn failures.
+  */
+ export async function runProfilePnpm(context, args, options) {
++    requirePackageManager();
+     const env_1 = { stack: [], error: void 0, hasError: false };
+     try {
+         const dir = context.dir ?? resolveProfileDir(context.profile, context.home);
+@@ -662,6 +667,7 @@
+  * @returns Completed package-manager result.
+  */
+ export async function runPluginCommand(context, args, options) {
++    requirePackageManager();
+     const dir = context.dir ?? resolveProfileDir(context.profile, context.home);
+     await mkdir(dir, { recursive: true });
+     return withFileLock(join(dir, 'package.json'), async () => {
+@@ -681,6 +687,7 @@
+  * @returns The registry URL as pnpm printed it, or null when pnpm did not answer with one.
+  */
+ export async function readProfileRegistry(dir, options) {
++    requirePackageManager();
+     const result = await execa(options.command ?? 'pnpm', [...options.args ?? [], 'config', 'get', 'registry'], {
+         cwd: dir, env: { ...scrubbedParentEnv(), ...options.env }, extendEnv: false, reject: false, stdin: 'ignore', timeout: options.timeoutMs,
+     });
+@@ -708,6 +715,7 @@
+  * @returns pnpm's exit, output, and how the lookup ended.
+  */
+ export async function viewProfilePackage(dir, spec, options) {
++    requirePackageManager();
+     const result = await execa(options.command ?? 'pnpm', [
+         ...options.args ?? [], 'view', spec, ...options.fields, '--json',
+         ...registryArguments(options.registry ?? null), '--config.fetch-retries=0',
+--- a/node_modules/@deepseek-ai/dsh-session-data-persisted/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-session-data-persisted/lib/index.js
+@@ -4,6 +4,10 @@
+ import { ReadonlyArraySessionData, SESSION_DATA_CORRUPT, SessionDataService, appendInheritedSeedMarker, buildForkCreation } from "@deepseek-ai/dsh-session-data";
+ import { SessionPersistenceNotFoundError } from "@deepseek-ai/dsh-session-persistence";
+ import { validateSessionLog } from "@deepseek-ai/dsh-session-store";
++function ohosLifecycle() {
++	if (process.platform !== "openharmony" && globalThis[Symbol.for("dsh.go.ohos.sim")] !== true) return;
++	return globalThis[Symbol.for("dsh.go.ohos.lifecycle")];
++}
+ //#region lib/types/data.js
+ /**
+ * Persisted Session data: every event stays in memory; writable data stores
+@@ -148,9 +152,15 @@
+ 			const read = await handle.read(0, void 0, signal === void 0 ? {} : { signal });
+ 			signal?.throwIfAborted();
+ 			dshGoRecall.guardSession(this.ctx, { sessionId: id, operation: "resume", recallHistory: dshGoRecall.hasHistory(read.events) });
+-			const closers = interruptedTurnClosers(read.events);
++			const lifecycle = ohosLifecycle();
++			const originalClosers = interruptedTurnClosers(read.events);
++			const closers = lifecycle ? await lifecycle.reconcileCold(id, read.events, originalClosers) : originalClosers;
+ 			const log = checkSessionLog(id, structuredClone(handle.header), [...read.events, ...closers], handle.inheritedEventCount, read.eventState);
+ 			if (closers.length > 0) await handle.append(closers);
++			if (lifecycle) {
++				await handle.flush();
++				await lifecycle.recoveredCommitted(id, (await handle.read(0, void 0, signal === void 0 ? {} : { signal })).events);
++			}
+ 			return new PersistedSessionData(log, this, {
+ 				handle,
+ 				storedCount: log.events.length
+@@ -199,4 +209,5 @@
+ 	}
+ };
+ //#endregion
+-export { PersistedSessionDataService, PersistedSessionDataService as default };
++const ohosLifecycleRecoveryProtocol = 1;
++export { ohosLifecycleRecoveryProtocol, PersistedSessionDataService, PersistedSessionDataService as default };
+--- a/node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js
+@@ -19,7 +19,7 @@
+ import { isDeepStrictEqual, promisify } from "node:util";
+ import { constants as constants$1 } from "node:buffer";
+ import { fileURLToPath } from "node:url";
+-import { Worker } from "node:worker_threads";
++import { Worker, isMainThread } from "node:worker_threads";
+ import { currentSessionMessageProjections } from "@deepseek-ai/dsh-session-format-catalog/message-projections";
+ import { Readable, pipeline } from "node:stream";
+ import { validateSessionLog } from "@deepseek-ai/dsh-session-store";
+@@ -673,6 +673,35 @@
+ * @module @deepseek-ai/dsh-session-persistence-jsonl/lease
+ */
+ /** Base name of the kernel lock file inside a session's directory. */
++// The preload owner serializes cross-thread no-replace publication.
++async function publishOhosExclusive(source, target, fs = { link, open }) {
++	const service = globalThis[Symbol.for("dsh.go.ohos.publication")];
++	if (service?.protocolVersion !== 1 || typeof service.publish !== "function") {
++		throw Object.assign(new Error("OpenHarmony publication preload is required"), { code: "ERR_OHOS_PUBLICATION_PRELOAD_MISSING" });
++	}
++	return service.publish(source, target, { fs });
++}
++
++// Temporary main-engine lock until the signed OpenHarmony native binding is validated.
++const ohosWriteLocks = new Map();
++async function tryLockOhos(handle) {
++	if (!isMainThread) throw Object.assign(new Error("OpenHarmony session storage must run in the main Node thread"), { code: "ERR_OHOS_LOCK_MAIN_THREAD_ONLY" });
++	const { dev, ino } = await handle.stat({ bigint: true });
++	if (handle.fd < 0) throw Object.assign(new Error("flock: file handle is closed"), { code: "EBADF", syscall: "flock" });
++	const key = `${dev}:${ino}`;
++	const held = ohosWriteLocks.get(key);
++	if (held === handle) return;
++	if (held) throw Object.assign(new Error("EAGAIN: flock failed"), { code: "EAGAIN", errno: 11, syscall: "flock" });
++	ohosWriteLocks.set(key, handle);
++	const close = handle.close;
++	handle.close = () => close().finally(() => {
++		if (handle.fd < 0) {
++			if (ohosWriteLocks.get(key) === handle) ohosWriteLocks.delete(key);
++			handle.close = close;
++		}
++	});
++}
++
+ const LEASE_FILENAME = "session.lock";
+ /** Whether a flock failure means another descriptor holds the lock. */
+ function isLockContention(error) {
+@@ -721,7 +750,8 @@
+ 			const handle = await open(path, "w");
+ 			try {
+ 				try {
+-					await tryLockExclusive(handle.fd);
++					if (process.platform === "openharmony") await tryLockOhos(handle);
++					else await tryLockExclusive(handle.fd);
+ 				} catch (error) {
+ 					if (isLockContention(error)) throw new SessionAlreadyOwnedError(id);
+ 					throw error;
+@@ -2065,10 +2095,11 @@
+ 		throw error;
+ 	}
+ 	try {
+-		await internals.fs.link(staged, currentPath);
++		if (internals.platform === "openharmony") await publishOhosExclusive(staged, currentPath, internals.fs);
++		else await internals.fs.link(staged, currentPath);
+ 	} catch (error) {
+ 		if (isEEXIST(error)) return false;
+-		if (error?.code !== "EPERM" && error?.code !== "EACCES") throw error;
++		if (internals.platform === "openharmony" || (error?.code !== "EPERM" && error?.code !== "EACCES")) throw error;
+ 		// The production migration caller holds the directory write lease.
+ 		try {
+ 			await internals.fs.lstat(currentPath);
+@@ -2507,6 +2538,7 @@
+ 	*/
+ 	constructor(ctx, config, tracker = new JsonlBackendTracker("session-persistence-jsonl")) {
+ 		super(ctx);
++		if (process.platform === "openharmony") this.dshGoRuntimeCapabilities = Object.freeze({ sessionLock: "main-thread" });
+ 		this.config = config;
+ 		this.tracker = tracker;
+ 		/* v8 ignore next 5 -- generated catalog and Session source share one build-time version owner. */
+@@ -3429,9 +3461,10 @@
+ 		let linked = false;
+ 		try {
+ 			try {
+-				await link(tmp, finalPath);
++				if (process.platform === "openharmony") await publishOhosExclusive(tmp, finalPath);
++				else await link(tmp, finalPath);
+ 			} catch (error) {
+-				if (error?.code !== "EACCES" && error?.code !== "EPERM") throw error;
++				if (process.platform === "openharmony" || (error?.code !== "EACCES" && error?.code !== "EPERM")) throw error;
+ 				// Current first publishers hold the mutation lease. Keep link's
+ 				// no-replace semantics wherever hard links are available.
+ 				const existing = await lstat(finalPath).catch((statError) => {
+--- a/node_modules/@deepseek-ai/dsh-spill-policy/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-spill-policy/lib/index.js
+@@ -228,6 +228,7 @@
+ 				if (block.type === "text" && previous?.type === "text") previous.text += block.text;
+ 				else merged.push(block.type === "text" ? { ...block } : block);
+ 			}
++			if (process.platform === "openharmony" || globalThis[Symbol.for("dsh.go.ohos.sim")] === true) globalThis[Symbol.for("dsh.go.ohos.lifecycle")]?.externalResource("spill-reference");
+ 			return merged;
+ 		} catch (error) {
+ 			ctx.logger.warn(`spill-policy: ${String(error)}; keeping the inline content`);
+--- a/node_modules/@deepseek-ai/dsh-subprocess-local/lib/output.js
++++ b/node_modules/@deepseek-ai/dsh-subprocess-local/lib/output.js
+@@ -144,7 +144,8 @@
+ 				this.chunks.shift();
+ 				this.bytes -= head.length;
+ 			} else {
+-				this.chunks[0] = head.subarray(excess);
++				const tail = head.subarray(excess);
++				this.chunks[0] = head.buffer.byteLength > Math.max(this.maxBytes, Buffer.poolSize) ? Buffer.from(tail) : tail;
+ 				this.bytes -= excess;
+ 			}
+ 			this.dropped = true;
+--- a/node_modules/@deepseek-ai/dsh-timeout/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-timeout/lib/index.js
+@@ -60,6 +60,8 @@
+ 		[Symbol.dispose]() {}
+ 	};
+ 	assertTimerDelay(timeoutMs, "deadline timeoutMs");
++	const lifecycle = (process.platform === "openharmony" || globalThis[Symbol.for("dsh.go.ohos.sim")] === true) && globalThis[Symbol.for("dsh.go.ohos.lifecycle")];
++	if (lifecycle && (code === "TOOL_TIMEOUT" || code === "BASH_TIMEOUT")) return lifecycle.clock.deadline(upstream, timeoutMs, new TimeoutReason(code, timeoutMs));
+ 	const timer = new AbortController();
+ 	const id = setTimeout(() => {
+ 		timer.abort(new TimeoutReason(code, timeoutMs));
+@@ -146,4 +148,5 @@
+ 	return code === void 0 || reason.code === code ? reason : void 0;
+ }
+ //#endregion
+-export { MAX_TIMER_DELAY_MS, TimeoutReason, clampTimeout, deadline, idleWatchdog, timeoutOf };
++const ohosLifecycleBudgetProtocol = 1;
++export { ohosLifecycleBudgetProtocol, MAX_TIMER_DELAY_MS, TimeoutReason, clampTimeout, deadline, idleWatchdog, timeoutOf };
+--- a/node_modules/@deepseek-ai/dsh-tool-bash/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-bash/lib/index.js
+@@ -623,8 +623,10 @@
+ 	const justification = args.sandbox_permissions === void 0 && args.justification?.trim() === "" ? void 0 : args.justification;
+ 	validateEscalationArgs(args.sandbox_permissions, justification);
+ }
+-function bashDescription() {
+-	return `Execute a bash command (\`bash -c\`) and return its stdout/stderr. Each call runs in a fresh shell; pass \`workdir\` instead of using \`cd\`. Managed \`$${DSH_ENV_PREFIX}*\` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide \`description\` before \`command\` in the arguments. Before any delete or move, verify that the resolved absolute target path is the intended one; never run it against a computed path you have not checked. An unset variable expands to an empty string, so guard variables in such paths with \`\${VAR:?}\`. Commands may run under a file sandbox; a blocked file operation is reported as \`[sandbox: file access denied under <mode> mode]\`, a policy denial: do not retry another way.`;
++function bashDescription(ctx) {
++	const capabilities = process.platform === "openharmony" || globalThis[Symbol.for("dsh.go.ohos.sim")] === true ? ctx.get("subprocess")?.capabilities : void 0;
++	const ohos = capabilities?.kind === "virtual" ? `\n鸿蒙本机使用虚拟 shell，可用命令：${capabilities.commands.join(", ")}。没有系统进程、PTY、Python 或 WASM；其它命令请连接电脑执行。${capabilities.streamingOutput === true ? "当前 shell 在外层语句完成后交付输出；单个命令、管道和复合语句内部仍有缓冲。" : "当前 shell 输出在命令完成后返回。"}只支持批量 stdin，超出工作区或私有临时目录的路径会被拒绝。单次调用的命令执行计数上限为 100000；超过时以退出码 126 结束，已经完成的写入不会回滚。长循环请拆成独立任务，或连接电脑执行。` : "";
++	return `Execute a bash command (\`bash -c\`) and return its stdout/stderr. Each call runs in a fresh shell; pass \`workdir\` instead of using \`cd\`. Managed \`$${DSH_ENV_PREFIX}*\` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide \`description\` before \`command\` in the arguments. Before any delete or move, verify that the resolved absolute target path is the intended one; never run it against a computed path you have not checked. An unset variable expands to an empty string, so guard variables in such paths with \`\${VAR:?}\`. Commands may run under a file sandbox; a blocked file operation is reported as \`[sandbox: file access denied under <mode> mode]\`, a policy denial: do not retry another way.` + ohos;
+ }
+ /**
+ * Present foreground calls as terminals and background starts as generic cards.
+@@ -972,7 +974,7 @@
+ 		};
+ 		const definition = defineTool({
+ 			name: "bash",
+-			description: bashDescription(),
++			description: bashDescription(ctx),
+ 			parameters: {
+ 				description: {
+ 					type: "string",
+--- a/node_modules/@deepseek-ai/dsh-tool-fs-search/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-fs-search/lib/index.js
+@@ -213,7 +213,7 @@
+ 	const workdir = exec.agent === void 0 ? process.cwd() : await ctx.workingDirectory.ensure(exec.agent, exec.signal);
+ 	let handle;
+ 	try {
+-		handle = await spawnRipgrep(ctx.subprocess, {
++		const spec = {
+ 			argv,
+ 			cwd: workdir,
+ 			stdio: {
+@@ -223,7 +223,15 @@
+ 			},
+ 			graceMs,
+ 			signal: exec.signal
+-		});
++		};
++		if (process.platform === "openharmony" || globalThis[Symbol.for("dsh.go.ohos.sim")] === true) {
++			// A mutable current directory does not grant another Session's roots.
++			const workspaceRoot = exec.agent === void 0 ? workdir : exec.agent.session?.header?.cwd;
++			if (typeof workspaceRoot !== "string" || !isAbsolute(workspaceRoot)) throw Object.assign(new Error("EACCES: OHOS_SANDBOX_DENIED: 搜索缺少明确的会话工作区根"), { code: "EACCES" });
++			if (typeof ctx.subprocess.prepare !== "function") throw Object.assign(new Error("鸿蒙搜索需要提供受限执行票据的 subprocess 后端"), { code: "ERR_OHOS_CONFINEMENT_UNAVAILABLE" });
++			const command = await ctx.subprocess.prepare([await resolveRgPath(), "--no-config", ...argv], { mode: "read-only", workspaceRoot }, exec.signal);
++			handle = ctx.subprocess.spawn({ ...spec, argv: command });
++		} else handle = await spawnRipgrep(ctx.subprocess, spec);
+ 	} catch (error) {
+ 		if (exec.signal.aborted) throw new SearchError(`${toolName} was aborted before completion (tool timeout or caller cancellation)`, "SEARCH_ABORTED");
+ 		throw new SearchError(`${toolName} could not start its search command (ripgrep launch failed)`, "SEARCH_FAILED", { cause: error });
+@@ -362,7 +370,9 @@
+ 		content
+ 	};
+ 	try {
+-		return await spillStore.saveText(save);
++		const reference = await spillStore.saveText(save);
++		if (process.platform === "openharmony" || globalThis[Symbol.for("dsh.go.ohos.sim")] === true) globalThis[Symbol.for("dsh.go.ohos.lifecycle")]?.externalResource("spill-reference");
++		return reference;
+ 	} catch (error) {
+ 		ctx.logger.warn(`tool-fs-search: saveText failed for ${exec.name}: ${String(error)}; complete result not saved`);
+ 		return;
+@@ -1238,7 +1248,7 @@
+ 			text: "Use the grep tool — not shell grep or rg — to search file contents. Use read on a matched file when you need surrounding context.",
+ 			retirement: "The grep tool is no longer available. Its guidance no longer applies."
+ 		},
+-		description: `Search file contents with a ripgrep regular expression. Returns matching lines with line numbers, grouped by file. Returns up to ${caps.maxMatches} matches; a larger result reports where the complete match list was saved.`,
++		description: `Search file contents with a ripgrep regular expression. Returns matching lines with line numbers, grouped by file. Returns up to ${caps.maxMatches} matches; a larger result reports where the complete match list was saved.` + (process.platform === "openharmony" || globalThis[Symbol.for("dsh.go.ohos.sim")] === true ? " 鸿蒙本机不读取全局 gitignore 或 core.excludesFile；外部排除和反向放行规则均不参与，结果可能与桌面不同。" : ""),
+ 		parameters: {
+ 			pattern: {
+ 				type: "string",
+--- a/node_modules/@deepseek-ai/dsh-tools/lib/shared-DQyaYz78.js
++++ b/node_modules/@deepseek-ai/dsh-tools/lib/shared-DQyaYz78.js
+@@ -4,6 +4,10 @@
+ import { dshGoRecall, HarnessError, createToolResultMessage } from "@deepseek-ai/dsh-llm";
+ import { assertNever, deepFreeze, isJsonValue, snapshotJsonValue } from "@deepseek-ai/dsh-util-values";
+ import { errorMessage } from "@deepseek-ai/dsh-error";
++function ohosLifecycle() {
++	if (process.platform !== "openharmony" && globalThis[Symbol.for("dsh.go.ohos.sim")] !== true) return;
++	return globalThis[Symbol.for("dsh.go.ohos.lifecycle")];
++}
+ //#region lib/types/registry.js
+ /** Composable tool registries and the batches `ctx.tools.execute()` runs. @module */
+ /** A drained batch failed internally; only the included results are committed. */
+@@ -983,6 +987,10 @@
+ * for the owning step to record recovery results.
+ */
+ async function runGroup(pipeline, settlement, maxParallelToolCalls, group, mode, signal) {
++	const { agent, log } = settlement.input;
++	const lifecycle = log !== void 0 && agent?.session ? ohosLifecycle() : void 0;
++	const session = lifecycle ? agent.session : void 0;
++	const metaFor = (index) => ({ session, block: group[index].block, callSeq: callSeqs[index], turn: log.turn, step: log.step, signal });
+ 	const slots = group.map(() => void 0);
+ 	const callSeqs = group.map(() => void 0);
+ 	let nextToStart = 0;
+@@ -999,25 +1007,35 @@
+ 			const slot = slots[committed];
+ 			if (slot === void 0) break;
+ 			const call = group[committed];
+-			const result = await pipeline.complete(slot.exec, slot);
+-			settlement.commit(call.block, result, callSeqs[committed]);
++			const finish = () => pipeline.complete(slot.exec, slot);
++			let result = await (lifecycle ? lifecycle.withinCall(metaFor(committed), finish) : finish());
++			if (lifecycle) result = settlement.companionResults?.beforeCommit(agent, session, call.block, result) ?? result;
++			const durableSessionData = lifecycle ? await lifecycle.outcome(metaFor(committed), result) : void 0;
++			settlement.commit(call.block, result, callSeqs[committed], durableSessionData);
+ 			concluded ||= result.concludesTurn === true;
++			if (lifecycle) await lifecycle.committed(metaFor(committed));
+ 			committed++;
+ 		}
+ 	};
+ 	const inFlight = /* @__PURE__ */ new Map();
+ 	const startCall = async (index) => {
++		if (lifecycle) {
++			do { await lifecycle.gate(session.id, signal); } while (!lifecycle.admit(session.id, signal));
++		}
+ 		const call = group[index];
+ 		callSeqs[index] = settlement.start(call.block);
+ 		started++;
+ 		if (call.exec.name === "mcp__phone__task" && call.exec.phoneCaller !== void 0) {
+ 			call.exec = { ...call.exec, phoneCaller: Object.freeze({ ...call.exec.phoneCaller, dispatchSeq: callSeqs[index] }) };
+ 		}
+-		const prepared = await pipeline.prepare(call.exec);
++		if (lifecycle) await lifecycle.prepared(metaFor(index));
++		const prepare = () => pipeline.prepare(call.exec);
++		const prepared = await (lifecycle ? lifecycle.withinCall(metaFor(index), prepare) : prepare());
+ 		throwSchedulerFailure();
+ 		switch (prepared.kind) {
+ 			case "dispatch": {
+-				const promise = pipeline.dispatch(prepared.exec).then((outcome) => {
++				const dispatch = () => pipeline.dispatch(prepared.exec);
++				const promise = (lifecycle ? lifecycle.run(metaFor(index), dispatch) : dispatch()).then((outcome) => {
+ 					slots[index] = {
+ 						...outcome,
+ 						exec: prepared.exec
+@@ -1064,6 +1082,7 @@
+ 	} catch (error) {
+ 		schedulerFailure ??= { error };
+ 		await Promise.allSettled(inFlight.values());
++		if (lifecycle) lifecycle.failedGroup(session.id, callSeqs);
+ 		throw schedulerFailure.error;
+ 	}
+ 	if (aborted) {
+@@ -1104,12 +1123,12 @@
+ 			arguments: block.arguments
+ 		}).seq;
+ 	}
+-	commit(block, result, callSeq) {
++	commit(block, result, callSeq, durableSessionData) {
+ 		if (this.input.log !== void 0) {
+ 			const { agent, log: { turn, step } } = this.input;
+ 			const session = agent.session;
+ 			result = this.companionResults?.beforeCommit(agent, session, block, result) ?? result;
+-			const event = session.append("tool/result", {
++			const event = session.append("tool/result", durableSessionData !== void 0 ? durableSessionData : {
+ 				turn,
+ 				step,
+ 				message: createToolResultMessage({
+--- a/node_modules/@deepseek-ai/dsh-util-file-operations/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-util-file-operations/lib/index.js
+@@ -12,6 +12,7 @@
+ async function fileOperation(request, env) {
+ 	const { fs, path: P } = env;
+ 	const hooks = env.hooks ?? {};
++	const workspace = env.platform === "openharmony" ? hooks.ohosWorkspace : void 0;
+ 	const result = (_op, value) => value;
+ 	const fail = (code, message, cause) => Object.assign(new Error(message), cause === void 0 ? { code } : {
+ 		code,
+@@ -41,7 +42,7 @@
+ 	const fits = (units) => env.limits === void 0 || units * 2 + 4096 <= env.limits.maxMessageBytes;
+ 	const tooLarge = (verb, display) => fail("FS_TOO_LARGE", `cannot ${verb} "${display}": larger than the execution host connection carries`);
+ 	const changed = (verb, display) => fail("FS_STALE_VERSION", `cannot ${verb} "${display}": file changed since it was read`);
+-	const versionOf = (info) => `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`;
++	const versionOf = (info) => workspace ? info.version : `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`;
+ 	/** The entry type one metadata read reports, most specific classification first. */
+ 	const typeOfEntry = (info) => {
+ 		if (info.isSymbolicLink()) return "symlink";
+@@ -56,6 +57,7 @@
+ 		mode: Number(info.mode & 511n)
+ 	});
+ 	const probe = async (path, follow = true) => {
++		if (workspace) return workspace.probe(path);
+ 		try {
+ 			return await (follow ? fs.stat(path, { bigint: true }) : fs.lstat(path, { bigint: true }));
+ 		} catch (error) {
+@@ -135,7 +137,7 @@
+ 	const readFile = async (path, display, verb) => {
+ 		checkAborted(verb);
+ 		try {
+-			return await fs.readFile(path, env.signal === void 0 ? {} : { signal: env.signal });
++			return workspace ? await workspace.read(path) : await fs.readFile(path, env.signal === void 0 ? {} : { signal: env.signal });
+ 		} catch (error) {
+ 			/* v8 ignore next -- a mid-read abort needs cancellation racing an active read; earlier checkpoints catch a prior abort. */
+ 			if (abortError(error)) throw fail("FS_ABORTED", `${verb} aborted`);
+@@ -176,7 +178,7 @@
+ 	const basis = async (path, maxBytes) => {
+ 		checkAborted("read");
+ 		try {
+-			const handle = await fs.open(path, "r");
++			const handle = workspace ? await workspace.openDiffInput(path) : await fs.open(path, "r");
+ 			let buffer;
+ 			let total = 0;
+ 			let openedSize = 0;
+@@ -185,7 +187,7 @@
+ 				const info = await handle.stat();
+ 				checkAborted("read");
+ 				if (!info.isFile() || info.size >= maxBytes) return null;
+-				openedSize = info.size;
++				openedSize = workspace ? Number(info.size) : info.size;
+ 				buffer = Buffer.allocUnsafe(openedSize + 1);
+ 				while (total < buffer.length) {
+ 					checkAborted("read");
+@@ -204,6 +206,8 @@
+ 				return null;
+ 			}
+ 		} catch (error) {
++			if (workspace && error?.workspaceEditCleanupFailed) throw error;
++			if (workspace && abortError(error)) throw fail("FS_ABORTED", "read aborted", error);
+ 			if (coded(error)) throw error;
+ 			if (typeof codeOf(error) === "string") return null;
+ 			throw error;
+@@ -234,7 +238,7 @@
+ 		if (denied !== void 0) throw denied;
+ 		let existing;
+ 		try {
+-			existing = await (hooks.inspectPublicationTarget ?? ((target) => fs.lstat(target, { bigint: true })))(path);
++			existing = workspace ? await workspace.probe(path) ?? void 0 : await (hooks.inspectPublicationTarget ?? ((target) => fs.lstat(target, { bigint: true })))(path);
+ 		} catch (metadataError) {
+ 			if (!absent(metadataError)) throw fail("FS_IO_ERROR", `cannot write "${display}": ${messageOf(metadataError)}`, metadataError);
+ 		}
+@@ -254,6 +258,15 @@
+ 		const existingDestination = options.existingDestination ?? mode !== void 0;
+ 		const platform = hooks.platform ?? env.platform;
+ 		check();
++		if (workspace) {
++			try { return await workspace.publish(path, content, mode, options); }
++			catch (error) {
++				const effect = error.workspaceWholeEffect ?? error.workspaceMoveEffect;
++				if (effect === 1) throw fail(abortError(error) ? "FS_ABORTED" : "FS_IO_ERROR", `cannot finish creating "${display}": ${messageOf(error)}; file may be incomplete`, error);
++				if (effect === 0 && options.createIfAbsent === true) await guardedCreateFailure(error, path, display);
++				throw writeFailure(display, error);
++			}
++		}
+ 		const directory = P.dirname(path);
+ 		try {
+ 			await fs.mkdir(directory, { recursive: true });
+@@ -342,9 +355,11 @@
+ 	/** Remove one file, returning the failure a delete throws and a move reports, or null once the file is gone. */
+ 	const remove = async (path, display) => {
+ 		try {
+-			await (hooks.removeFile ?? fs.rm)(path);
++			if (workspace) await workspace.remove(path);
++			else await (hooks.removeFile ?? fs.rm)(path);
+ 			return null;
+ 		} catch (error) {
++			if (workspace && request.op === "move" && !error.workspaceMoveSourceUnchanged) throw error;
+ 			if (codeOf(error) === "SANDBOX_DENIED") return {
+ 				code: "FS_SANDBOX_DENIED",
+ 				message: messageOf(error),
+@@ -604,6 +619,7 @@
+ 			const before = existing !== null && Buffer.byteLength(stored, "utf8") - (bom ? 3 : 0) < basisMaxBytes ? await basis(destination, basisMaxBytes) : null;
+ 			await hooks.inspectBeforeMutation?.(source);
+ 			checkAborted("move");
++			workspace?.beginCommit();
+ 			await publish(destination, destinationDisplay, stored, Number(sourceInfo.mode & 511n), {
+ 				createIfAbsent: expected?.kind === "createIfAbsent",
+ 				existingDestination: existing !== null,
+--- a/node_modules/@deepseek-ai/dsh-util-ripgrep/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-util-ripgrep/lib/index.js
+@@ -10,6 +10,7 @@
+ * @returns the packaged executable's absolute path.
+ */
+ function resolveRgPath() {
++	if (process.platform === "openharmony" || globalThis[Symbol.for("dsh.go.ohos.sim")] === true) return Promise.resolve("/dsh-go/ohos/bin/rg");
+ 	rgPathPromise ??= Promise.resolve().then(async () => {
+ 		const executable = parse(process.execPath);
+ 		const executableSidecar = process.platform === "win32" ? join(executable.dir, `${executable.name}-rg.exe`) : `${process.execPath}-rg`;
+--- a/node_modules/@deepseek-ai/dsh-workspace/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-workspace/lib/index.js
+@@ -1,12 +1,14 @@
+ import { randomUUID } from "node:crypto";
+ import { brandString } from "@deepseek-ai/dsh-brand";
+-import { mkdir, realpath, stat } from "node:fs/promises";
++import { mkdir, realpath, stat as hostStat } from "node:fs/promises";
+ import { Service } from "@deepseek-ai/cordis";
+ import z from "@deepseek-ai/schemastery";
+ import pLimit from "p-limit";
+ import { posix, win32 } from "node:path";
+ import { z as z$1 } from "zod";
+ import { defineDomain, domainTable } from "@deepseek-ai/dsh-storage-domain";
++const ohosWorkspacePaths = process.platform === "openharmony" ? globalThis[Symbol.for("dsh.go.ohos.workspace-paths")] : void 0;
++async function stat(path) { return ohosWorkspacePaths?.handles(path) ? ohosWorkspacePaths.stat(path) : hostStat(path); }
+ //#region lib/types/paths.js
+ /**
+ * Path canonicalization for workspace identity.
+@@ -55,6 +57,7 @@
+ }
+ async function realpathNormalize(path) {
+ 	if (!fullyQualifiedWorkspacePath(path)) throw new TypeError(`Workspace path is not fully qualified: '${path}'`);
++	if (ohosWorkspacePaths?.handles(path)) return await ohosWorkspacePaths.realpath(path);
+ 	const direct = globalThis[Symbol.for("dsh.go.direct")];
+ 	const canonical = await realpath(physicalWorkspacePath(path));
+ 	if (direct && (direct.requiresProot(canonical) || !direct.containsExecutionPath(canonical))) throw new Error("this directory needs compatible launch; stop the engine and turn off Direct engine");
+@@ -533,7 +536,7 @@
+ 			const path = await resolveDirectory();
+ 			if (!fullyQualifiedWorkspacePath(path)) throw new TypeError(`Workspace path is not fully qualified: '${path}'`);
+ 			const direct = globalThis[Symbol.for("dsh.go.direct")];
+-			await mkdir(direct ? await direct.prepareDirectory(path) : path, { recursive: true });
++			if (!ohosWorkspacePaths?.handles(path)) await mkdir(direct ? await direct.prepareDirectory(path) : path, { recursive: true });
+ 			const canonical = await realpathNormalize(path);
+ 			if ((await this.listStoredHeaders()).length > 0 || sessions.list().length > 0) return void 0;
+ 			return this.createCanonical(canonical, defaultWorkspaceTitle(path), true);
+@@ -1049,7 +1052,8 @@
+ 			this.invalidSessionPaths.delete(header.id);
+ 			return;
+ 		}
+-		if (cwd.missing) this.missingSessionPaths.add(header.id);
++		if (ohosWorkspacePaths?.isRoot(header.cwd)) this.sessionPaths.set(header.id, header.cwd);
++		else if (cwd.missing) this.missingSessionPaths.add(header.id);
+ 		this.invalidSessionPaths.set(header.id, cwd.reason);
+ 	}
+ 	/** Every stored session's header, projected from the persistence snapshot listing. */
+--- a/node_modules/@deepseek-ai/node-addon-system/lib/flock.js
++++ b/node_modules/@deepseek-ai/node-addon-system/lib/flock.js
+@@ -7,6 +7,11 @@
+     if (binding)
+         return binding;
+     const { platform, arch } = process;
++    if (platform === 'openharmony') {
++        const require = createRequire(import.meta.url);
++        binding = require('@dsh-go/ohos-native').load('flock').binding;
++        return binding;
++    }
+     if (platform !== 'linux' && platform !== 'darwin') {
+         throw Object.assign(new Error(`flock is not supported on ${platform}-${arch}`), {
+             code: 'ERR_FLOCK_UNSUPPORTED_PLATFORM',
+--- a/node_modules/@modelcontextprotocol/client/dist/stdio.cjs
++++ b/node_modules/@modelcontextprotocol/client/dist/stdio.cjs
+@@ -60,6 +60,7 @@
+ 	_readBuffer;
+ 	_serverParams;
+ 	_stderrStream = null;
++	_pendingSends = new Set();
+ 	onclose;
+ 	onerror;
+ 	onmessage;
+@@ -74,7 +75,7 @@
+ 	async start() {
+ 		if (this._process) throw new Error("StdioClientTransport already started! If using Client class, note that connect() calls start() automatically.");
+ 		return new Promise((resolve, reject) => {
+-			this._process = (0, cross_spawn.default)(this._serverParams.command, this._serverParams.args ?? [], {
++			this._process = (this._serverParams.spawn ?? (0, cross_spawn.default))(this._serverParams.command, this._serverParams.args ?? [], {
+ 				env: {
+ 					...getDefaultEnvironment(),
+ 					...this._serverParams.env
+@@ -96,7 +97,10 @@
+ 				resolve();
+ 			});
+ 			this._process.on("close", (_code) => {
++				// A cancelled admission may close without spawn or error.
++				reject(new require_src.SdkError(require_src.SdkErrorCode.ConnectionClosed, "Stdio process closed before startup completed"));
+ 				this._process = void 0;
++				this._rejectPendingSends();
+ 				this.onclose?.();
+ 			});
+ 			this._process.stdin?.on("error", (error) => {
+@@ -154,6 +158,7 @@
+ 	* @internal
+ 	*/
+ 	async _dispose() {
++		this._rejectPendingSends();
+ 		const proc = this._process;
+ 		this._process = void 0;
+ 		if (proc && proc.exitCode === null && proc.signalCode === null) {
+@@ -182,6 +187,7 @@
+ 		this._readBuffer.clear();
+ 	}
+ 	async close() {
++		this._rejectPendingSends();
+ 		if (this._process) {
+ 			const processToClose = this._process;
+ 			this._process = void 0;
+@@ -206,12 +212,38 @@
+ 		}
+ 		this._readBuffer.clear();
+ 	}
++	_rejectPendingSends() {
++		const error = new require_src.SdkError(require_src.SdkErrorCode.NotConnected, "Stdio transport closed");
++		for (const finish of this._pendingSends) finish(error);
++	}
+ 	send(message) {
+-		return new Promise((resolve) => {
+-			if (!this._process?.stdin) throw new require_src.SdkError(require_src.SdkErrorCode.NotConnected, "Not connected");
+-			const json = require_src.serializeMessage(message);
+-			if (this._process.stdin.write(json)) resolve();
+-			else this._process.stdin.once("drain", resolve);
++		return new Promise((resolve, reject) => {
++			const stdin = this._process?.stdin;
++			if (!stdin || stdin.destroyed) throw new require_src.SdkError(require_src.SdkErrorCode.NotConnected, "Stdio transport closed");
++			let settled = false, written = false, drained = false;
++			const finish = (error) => {
++				if (settled) return;
++				settled = true;
++				this._pendingSends.delete(finish);
++				stdin.off("error", finish);
++				stdin.off("close", onClose);
++				stdin.off("drain", onDrain);
++				if (error) reject(error); else resolve();
++			};
++			const complete = () => { if (written && drained) finish(); };
++			const onClose = () => finish(new require_src.SdkError(require_src.SdkErrorCode.NotConnected, "Stdio transport closed"));
++			const onDrain = () => { drained = true; complete(); };
++			this._pendingSends.add(finish);
++			stdin.once("error", finish);
++			stdin.once("close", onClose);
++			stdin.once("drain", onDrain);
++			try {
++				if (stdin.write(require_src.serializeMessage(message), (error) => {
++					if (error) finish(error);
++					else { written = true; complete(); }
++				})) drained = true;
++				complete();
++			} catch (error) { finish(error); }
+ 		});
+ 	}
+ };
+--- a/node_modules/@modelcontextprotocol/client/dist/stdio.mjs
++++ b/node_modules/@modelcontextprotocol/client/dist/stdio.mjs
+@@ -57,6 +57,7 @@
+ 	_readBuffer;
+ 	_serverParams;
+ 	_stderrStream = null;
++	_pendingSends = new Set();
+ 	onclose;
+ 	onerror;
+ 	onmessage;
+@@ -71,7 +72,7 @@
+ 	async start() {
+ 		if (this._process) throw new Error("StdioClientTransport already started! If using Client class, note that connect() calls start() automatically.");
+ 		return new Promise((resolve, reject) => {
+-			this._process = spawn(this._serverParams.command, this._serverParams.args ?? [], {
++			this._process = (this._serverParams.spawn ?? spawn)(this._serverParams.command, this._serverParams.args ?? [], {
+ 				env: {
+ 					...getDefaultEnvironment(),
+ 					...this._serverParams.env
+@@ -93,7 +94,10 @@
+ 				resolve();
+ 			});
+ 			this._process.on("close", (_code) => {
++				// A cancelled admission may close without spawn or error.
++				reject(new SdkError(SdkErrorCode.ConnectionClosed, "Stdio process closed before startup completed"));
+ 				this._process = void 0;
++				this._rejectPendingSends();
+ 				this.onclose?.();
+ 			});
+ 			this._process.stdin?.on("error", (error) => {
+@@ -151,6 +155,7 @@
+ 	* @internal
+ 	*/
+ 	async _dispose() {
++		this._rejectPendingSends();
+ 		const proc = this._process;
+ 		this._process = void 0;
+ 		if (proc && proc.exitCode === null && proc.signalCode === null) {
+@@ -179,6 +184,7 @@
+ 		this._readBuffer.clear();
+ 	}
+ 	async close() {
++		this._rejectPendingSends();
+ 		if (this._process) {
+ 			const processToClose = this._process;
+ 			this._process = void 0;
+@@ -203,12 +209,38 @@
+ 		}
+ 		this._readBuffer.clear();
+ 	}
++	_rejectPendingSends() {
++		const error = new SdkError(SdkErrorCode.NotConnected, "Stdio transport closed");
++		for (const finish of this._pendingSends) finish(error);
++	}
+ 	send(message) {
+-		return new Promise((resolve) => {
+-			if (!this._process?.stdin) throw new SdkError(SdkErrorCode.NotConnected, "Not connected");
+-			const json = serializeMessage(message);
+-			if (this._process.stdin.write(json)) resolve();
+-			else this._process.stdin.once("drain", resolve);
++		return new Promise((resolve, reject) => {
++			const stdin = this._process?.stdin;
++			if (!stdin || stdin.destroyed) throw new SdkError(SdkErrorCode.NotConnected, "Stdio transport closed");
++			let settled = false, written = false, drained = false;
++			const finish = (error) => {
++				if (settled) return;
++				settled = true;
++				this._pendingSends.delete(finish);
++				stdin.off("error", finish);
++				stdin.off("close", onClose);
++				stdin.off("drain", onDrain);
++				if (error) reject(error); else resolve();
++			};
++			const complete = () => { if (written && drained) finish(); };
++			const onClose = () => finish(new SdkError(SdkErrorCode.NotConnected, "Stdio transport closed"));
++			const onDrain = () => { drained = true; complete(); };
++			this._pendingSends.add(finish);
++			stdin.once("error", finish);
++			stdin.once("close", onClose);
++			stdin.once("drain", onDrain);
++			try {
++				if (stdin.write(serializeMessage(message), (error) => {
++					if (error) finish(error);
++					else { written = true; complete(); }
++				})) drained = true;
++				complete();
++			} catch (error) { finish(error); }
+ 		});
+ 	}
+ };
+--- a/node_modules/node-addon-native-custom-loader/lib/index.js
++++ b/node_modules/node-addon-native-custom-loader/lib/index.js
+@@ -510,6 +510,17 @@
+     const packagePrefix = options.packagePrefix;
+     const product = productForPackage(packagePrefix);
+     const backendPreference = normalizeBackend(options.backend || process.env.NARB_BACKEND);
++    if (process.platform === 'openharmony') {
++        if (backendPreference !== BACKEND_AUTO && backendPreference !== BACKEND_NAPI) {
++            throw Object.assign(new Error('OpenHarmony packages only the pinned N-API backend'), {
++                code: 'ERR_OHOS_NATIVE_BACKEND',
++            });
++        }
++        const loaded = require('@dsh-go/ohos-native').load(product);
++        const binary = { backend: BACKEND_NAPI, abi: 'napi-v9' };
++        const binding = validatePrebuiltBinding(loaded.binding, binary, loaded.path, product);
++        return { binding, path: loaded.path, source: 'ohos-hap-libs', attempts: [] };
++    }
+     const attempts = [];
+     if (process.env.NARB_DISABLE_OPTIONAL_PACKAGE !== '1') {
+         for (const candidate of optionalPackageCandidates(packageDir, packagePrefix)) {
+--- a/node_modules/openai/providers/bedrock/aws.js
++++ b/node_modules/openai/providers/bedrock/aws.js
+@@ -3,7 +3,7 @@
+ exports.bedrock = bedrock;
+ const tslib_1 = require("../../internal/tslib.js");
+ const credential_provider_node_1 = require("@aws-sdk/credential-provider-node");
+-const hash_node_1 = require("@smithy/hash-node");
++const hash_node_1 = require("@smithy/core/checksum");
+ const signature_v4_1 = require("@smithy/signature-v4");
+ const Errors = tslib_1.__importStar(require("../../error.js"));
+ const bedrock_1 = require("../../internal/bedrock.js");
+@@ -97,7 +97,7 @@
+             credentials: this.credentialsProvider(),
+             region: this.options.region,
+             service: this.options.endpoint === 'runtime' ? 'bedrock' : 'bedrock-mantle',
+-            sha256: hash_node_1.Hash.bind(null, 'sha256'),
++            sha256: hash_node_1.Sha256,
+         })));
+     }
+     async prepareRequest(request, context) {
+--- a/node_modules/openai/providers/bedrock/aws.mjs
++++ b/node_modules/openai/providers/bedrock/aws.mjs
+@@ -1,5 +1,5 @@
+ import { defaultProvider } from '@aws-sdk/credential-provider-node';
+-import { Hash } from '@smithy/hash-node';
++import { Sha256 } from '@smithy/core/checksum';
+ import { SignatureV4 } from '@smithy/signature-v4';
+ import * as Errors from "../../error.mjs";
+ import { assertBedrockRequestOrigin, assertProviderOwnsAuthorization, normalizeOptionalString, parseBedrockEndpointHostname, prepareBedrockAuth, resolveBedrockBearerAuth, resolveBedrockEndpoint, } from "../../internal/bedrock.mjs";
+@@ -93,7 +93,7 @@
+             credentials: this.credentialsProvider(),
+             region: this.options.region,
+             service: this.options.endpoint === 'runtime' ? 'bedrock' : 'bedrock-mantle',
+-            sha256: Hash.bind(null, 'sha256'),
++            sha256: Sha256,
+         })));
+     }
+     async prepareRequest(request, context) {
+--- a/node_modules/proxy-agent-negotiate/dist/index.js
++++ b/node_modules/proxy-agent-negotiate/dist/index.js
+@@ -3,6 +3,10 @@
+         if (scheme.toLowerCase() !== 'negotiate') {
+             throw new Error(`Expected Negotiate scheme but got "${scheme}"`);
+         }
++        if (process.platform === 'openharmony') {
++            throw Object.assign(new Error('鸿蒙不提供 Kerberos 原生认证；请使用其他代理认证方式或连接电脑。'),
++                { code: 'OHOS_PROXY_NEGOTIATE_UNAVAILABLE' });
++        }
+         let kerberos;
+         try {
+             kerberos = await import('kerberos');
