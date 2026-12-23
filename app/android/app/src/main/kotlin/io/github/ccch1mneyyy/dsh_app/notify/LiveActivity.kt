@@ -709,7 +709,7 @@ object LiveActivity {
         val badgeSubText = if (processingApproval) null else liveBadgeSubText(c.badgeCount, locked)
         val expandedBody = formatLiveExpandedBody(bodyText, c.badgeCount, locked, processingApproval)
         val builder = Notification.Builder(ctx, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_dsh)
+            .setSmallIcon(R.drawable.ic_stat_ibiyer)
             .setColor(color)
             .setContentTitle(PhoneNotificationMarker.label(c.title))
             .setContentText(bodyText.ifEmpty { null })
@@ -800,7 +800,7 @@ object LiveActivity {
     /** The lock screen's version when it hides sensitive content: no title, no line. */
     private fun publicVersion(ctx: Context, c: LiveContent, color: Int): Notification {
         val builder = Notification.Builder(ctx, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_dsh)
+            .setSmallIcon(R.drawable.ic_stat_ibiyer)
             .setColor(color)
             .setContentTitle(PhoneNotificationMarker.label(AppStrings.APP_NAME))
             .setContentText(c.publicText)

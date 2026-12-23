@@ -238,7 +238,7 @@ class VoiceCallService : Service() {
         val muteLabel = AppStrings.get(this, if (state.muted) R.string.voice_call_unmute else R.string.voice_call_mute)
         val hangUpLabel = AppStrings.get(this, R.string.voice_call_hang_up)
         return Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_dsh)
+            .setSmallIcon(R.drawable.ic_stat_ibiyer)
             .setContentTitle(title)
             .setContentText(status)
             .setCategory(Notification.CATEGORY_CALL)

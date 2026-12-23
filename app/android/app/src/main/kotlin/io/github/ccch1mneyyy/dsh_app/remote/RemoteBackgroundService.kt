@@ -171,7 +171,7 @@ internal class RemoteBackgroundService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_dsh)
+            .setSmallIcon(R.drawable.ic_stat_ibiyer)
             .setContentTitle(AppStrings.get(this, R.string.remote_background_channel))
             .setContentText(AppStrings.get(this, R.string.remote_background_notification))
             .setContentIntent(open)

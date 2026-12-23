@@ -2700,7 +2700,7 @@ internal object PetOverlay {
         val pi = PendingIntent.getActivity(app, NOTICE_ID, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         openPendingIntent = pi
         val n = Notification.Builder(app, CHANNEL_OPEN)
-            .setSmallIcon(R.drawable.ic_stat_dsh)
+            .setSmallIcon(R.drawable.ic_stat_ibiyer)
             .setContentTitle(title ?: AppStrings.APP_NAME)
             .setContentText(AppStrings.get(app, R.string.pet_tap_open))
             .setContentIntent(pi)

@@ -73,6 +73,7 @@ import '../common/smooth_size.dart';
 import '../common/status_dot.dart';
 import '../features/all_features_page.dart';
 import '../features/session_export_page.dart';
+import '../media/rongsunai_media_page.dart';
 import '../onboarding/local_install.dart';
 import '../pets/pet_perch.dart';
 import '../pets/pet_stage.dart';
@@ -1260,8 +1261,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         files: canStageFiles(ref.read(activeConnectionProvider).value, ref.read(activeHostProvider)),
         sessionId: sessionId,
         contextUse: (fraction: usage?.contextFraction, used: usage?.contextTokens, window: usage?.contextWindow),
-        generate: ref.read(mediaPluginProvider) != MediaPluginState.absent,
-        call: !isDesktop,
+        // Generation is always RongsunAI-native in this build; no DSH Go
+        // media plugin install is needed. Voice calls are intentionally off.
+        generate: true,
+        call: false,
       );
       if (choice is CallChoice) {
         if (ownsDraft() && mounted) await _startCall(ownsDraft);
@@ -1272,7 +1275,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         return;
       }
       if (choice is GenerateChoice) {
-        if (ownsDraft()) _enterGenerate();
+        if (ownsDraft() && mounted) {
+          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RongsunaiMediaPage()));
+        }
         return;
       }
       if (choice is NativeToolChoice) {
@@ -1742,13 +1747,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   void _openUsage(String sessionId, ModelSelection? model) {
     final turns = ref.read(chatProvider(sessionId)).turns;
     showUsageSheet(context, sessionId: sessionId, model: model, speed: speedFigure(tracesTokensPerSecond(turns)));
-  }
-
-  /// The header's 语音通话 key: a call with the conversation on screen.
-  void _callFromHeader() {
-    Feel.tick();
-    final scope = _draftScope;
-    unawaited(_startCall(() => mounted && identical(_draftScope, scope)));
   }
 
   /// 「语音通话」 with this conversation (a new chat gets its conversation
@@ -2335,7 +2333,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                           Feel.tick();
                           ref.read(currentSessionProvider.notifier).select(null);
                         },
-                  onCall: isChild || isDesktop ? null : _callFromHeader,
+        // The chat-header phone button and its voice call flow are removed.
+        onCall: null,
                   // The title pill opens the whole session's details (on a
                   // wide window it folds and unfolds the panel beside us).
                   onTitleTap: sessionId == null ? null : () => SessionDetailPage.open(context, sessionId, toggle: true),

@@ -53,7 +53,7 @@ internal class CompanionReminderAndroid(private val context: Context) : Companio
                 .setData(reminder.key.uri("open")),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = Notification.Builder(context, SystemActions.CHANNEL_NOTIFY)
-            .setSmallIcon(R.drawable.ic_stat_dsh)
+            .setSmallIcon(R.drawable.ic_stat_ibiyer)
             .setContentTitle(AppStrings.get(context, R.string.phone_reminder_channel))
             .setContentText(reminder.text)
             .setStyle(Notification.BigTextStyle().bigText(reminder.text))

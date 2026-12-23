@@ -67,7 +67,7 @@
   "chatTranscribingEllipsis": "Transcribiendo…",
   "chatConnectToSend": "Conecta el motor para enviar",
   "chatGeneratingSteerHint": "Generando · Escribe para redirigir",
-  "chatComposerHint": "Mensaje para DSH…",
+  "chatComposerHint": "Escribe texto",
   "chatStopGenerating": "Detener generación",
   "chatVoiceInput": "Entrada de voz",
   "chatStopVoiceInput": "Detener entrada de voz",

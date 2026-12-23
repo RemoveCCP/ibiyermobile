@@ -64,7 +64,7 @@
   "shellWelcomeMessage": "把 DeepSeek 智能体\n装进口袋",
   "shellGetStarted": "开始",
   "shellOfficialChannelsTitle": "认准官方下载渠道",
-  "shellOfficialChannelsMessage": "近期出现冒充 DSH Go 的盗版网站和改版安装包，存在投毒风险。请仅通过下方唯一官方渠道下载，切勿从第三方获取。",
+  "shellOfficialChannelsMessage": "近期出现冒充 Ibiyer Harness 的盗版网站和改版安装包，存在投毒风险。请仅通过下方唯一官方渠道下载，切勿从第三方获取。",
   "shellOfficialDownloadSection": "唯一官方下载渠道",
   "shellOfficialGithubRepo": "GitHub 仓库",
   "shellOfficialWebsite": "官方网站",
@@ -519,7 +519,7 @@
   "shellJsonStringNewline": "字符串里不能直接换行",
   "shellJsonControlCharacter": "字符串里有控制字符",
   "shellJsonBadNumber": "数字格式不对",
-  "shellSkillInstallPrompt": "请在这台主机上安装 DSH Go 的界面技能 {skill}：",
+  "shellSkillInstallPrompt": "请在这台主机上安装 Ibiyer Harness 的界面技能 {skill}：",
   "@shellSkillInstallPrompt": {
     "placeholders": {
       "skill": {

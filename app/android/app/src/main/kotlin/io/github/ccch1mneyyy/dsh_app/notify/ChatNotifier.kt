@@ -187,7 +187,7 @@ class ChatNotifier(private val app: Context) {
         val channel = plan.channelId
         val locked = keyguard.isKeyguardLocked
         val public = Notification.Builder(app, channel)
-            .setSmallIcon(R.drawable.ic_stat_dsh)
+            .setSmallIcon(R.drawable.ic_stat_ibiyer)
             .setColor(plan.colorArgb)
             .setContentTitle(PhoneNotificationMarker.label(AppStrings.APP_NAME))
             .setContentText(post.publicText)
@@ -198,7 +198,7 @@ class ChatNotifier(private val app: Context) {
             else -> post.title to post.text
         }
         val builder = Notification.Builder(app, channel)
-            .setSmallIcon(R.drawable.ic_stat_dsh)
+            .setSmallIcon(R.drawable.ic_stat_ibiyer)
             .setColor(plan.colorArgb)
             .setContentTitle(PhoneNotificationMarker.label(title))
             .setContentText(text)
@@ -441,13 +441,13 @@ class ChatNotifier(private val app: Context) {
         val locked = keyguard.isKeyguardLocked
         val countText = AppStrings.plural(app, R.plurals.notify_reminder_count, count, count)
         val public = Notification.Builder(app, entry.channel)
-            .setSmallIcon(R.drawable.ic_stat_dsh)
+            .setSmallIcon(R.drawable.ic_stat_ibiyer)
             .setColor(entry.colorArgb)
             .setContentTitle(PhoneNotificationMarker.label(AppStrings.APP_NAME))
             .setContentText(AppStrings.plural(app, R.plurals.notify_reminders, count, count))
             .build()
         val builder = Notification.Builder(app, entry.channel)
-            .setSmallIcon(R.drawable.ic_stat_dsh)
+            .setSmallIcon(R.drawable.ic_stat_ibiyer)
             .setColor(entry.colorArgb)
             .setContentTitle(PhoneNotificationMarker.label(if (locked) AppStrings.APP_NAME else entry.title))
             .setContentText(countText)
@@ -598,7 +598,7 @@ class ChatNotifier(private val app: Context) {
     private fun actionStatus(identity: Pair<String, Int>, post: Post?, text: String, expire: Boolean = false) {
         ensureChannels()
         val builder = Notification.Builder(app, CHANNEL_ATTENTION)
-            .setSmallIcon(R.drawable.ic_stat_dsh)
+            .setSmallIcon(R.drawable.ic_stat_ibiyer)
             .setColor(ThemeAccent.notificationColor(app))
             .setContentTitle(PhoneNotificationMarker.label(if (keyguard.isKeyguardLocked) AppStrings.APP_NAME else post?.title ?: AppStrings.APP_NAME))
             .setContentText(text)

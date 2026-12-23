@@ -550,7 +550,7 @@ class RootController internal constructor(
         }
         nm.notify(
             NOTIFY_SESSION_ID,
-            builder.setSmallIcon(R.drawable.ic_stat_dsh)
+            builder.setSmallIcon(R.drawable.ic_stat_ibiyer)
                 .setContentTitle(AppStrings.get(app, R.string.root_session_notify_title))
                 .setContentText(AppStrings.get(app, R.string.root_session_notify_text))
                 .setOngoing(true)

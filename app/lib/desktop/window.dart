@@ -89,7 +89,7 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
     return '[Desktop Entry]\n'
         'Type=Application\n'
         'Version=1.0\n'
-        'Name=DSH Go\n'
+        'Name=Ibiyer Harness\n'
         'Exec=${_escapeDesktopExecArg(trimmed)} --minimized\n'
         'Terminal=false\n'
         'X-GNOME-Autostart-enabled=true\n';

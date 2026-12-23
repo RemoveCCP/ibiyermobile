@@ -241,8 +241,8 @@
   "agentScanSourceEnv": "Environment",
   "agentScanSourceNative": "Native install",
   "agentScanOffPathTag": "Off-PATH",
-  "agentScanOffPathHint": "Found in a standard tool folder outside your terminal PATH. DSH Go can still run it directly.",
-  "agentScanNeedsComponentHint": "{name} CLI is installed; install the runtime component to use it in DSH Go.",
+  "agentScanOffPathHint": "Found in a standard tool folder outside your terminal PATH. Ibiyer Harness can still run it directly.",
+  "agentScanNeedsComponentHint": "{name} CLI is installed; install the runtime component to use it in Ibiyer Harness.",
   "@agentScanNeedsComponentHint": {
     "placeholders": {
       "name": {

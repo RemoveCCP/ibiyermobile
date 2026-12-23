@@ -67,7 +67,7 @@
   "chatTranscribingEllipsis": "Распознавание…",
   "chatConnectToSend": "Подключитесь к движку для отправки",
   "chatGeneratingSteerHint": "Генерация · можно внести поправку",
-  "chatComposerHint": "Написать DSH…",
+  "chatComposerHint": "Введите текст",
   "chatStopGenerating": "Остановить генерацию",
   "chatVoiceInput": "Голосовой ввод",
   "chatStopVoiceInput": "Остановить голосовой ввод",

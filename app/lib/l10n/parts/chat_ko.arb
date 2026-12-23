@@ -67,7 +67,7 @@
   "chatTranscribingEllipsis": "변환 중…",
   "chatConnectToSend": "엔진에 연결하면 메시지를 보낼 수 있어요",
   "chatGeneratingSteerHint": "생성 중 · 바로 개입 메시지 입력 가능",
-  "chatComposerHint": "DSH에게 메시지 보내기…",
+  "chatComposerHint": "텍스트를 입력하세요",
   "chatStopGenerating": "생성 중지",
   "chatVoiceInput": "음성 입력",
   "chatStopVoiceInput": "음성 입력 중지",

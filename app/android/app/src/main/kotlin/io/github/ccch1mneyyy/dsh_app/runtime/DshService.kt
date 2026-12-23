@@ -314,7 +314,7 @@ class DshService : Service() {
                 InstallAlert.FAILED -> R.string.install_failed_title to R.string.install_failed_text
             }
             val notification = Notification.Builder(context, INSTALL_CHANNEL)
-                .setSmallIcon(R.drawable.ic_stat_dsh)
+                .setSmallIcon(R.drawable.ic_stat_ibiyer)
                 .setContentTitle(PhoneNotificationMarker.label(AppStrings.get(context, title)))
                 .setContentText(AppStrings.get(context, text))
                 .setContentIntent(openApp(context, INSTALL_ALERT_ID))
@@ -337,7 +337,7 @@ class DshService : Service() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             val notification = Notification.Builder(context, ALERT_CHANNEL)
-                .setSmallIcon(R.drawable.ic_stat_dsh)
+                .setSmallIcon(R.drawable.ic_stat_ibiyer)
                 .setContentTitle(PhoneNotificationMarker.label(AppStrings.get(context, R.string.service_stopped_title)))
                 .setContentIntent(open)
                 .setAutoCancel(true)
@@ -348,7 +348,7 @@ class DshService : Service() {
         /** Unpacking the runtime: progress, no 停止 (an interrupted unpack only starts over). */
         private fun buildInstallNotification(context: Context, upgrade: Boolean, percent: Int): Notification =
             Notification.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_dsh)
+                .setSmallIcon(R.drawable.ic_stat_ibiyer)
                 .setContentTitle(PhoneNotificationMarker.label(AppStrings.APP_NAME))
                 .setContentText(if (upgrade) AppStrings.get(context, R.string.service_updating) else AppStrings.get(context, R.string.service_preparing))
                 .setProgress(100, percent.coerceAtLeast(0), percent < 0)
@@ -452,7 +452,7 @@ class DshService : Service() {
             if (voice != null && progress != null) builder.setProgress(100, progress.coerceAtLeast(0), progress < 0)
             if (voice != null) builder.setOnlyAlertOnce(true)
             return builder
-                .setSmallIcon(R.drawable.ic_stat_dsh)
+                .setSmallIcon(R.drawable.ic_stat_ibiyer)
                 .setContentTitle(PhoneNotificationMarker.label(AppStrings.APP_NAME))
                 .setContentText(phoneLine ?: voice ?: text)
                 .setOngoing(true)

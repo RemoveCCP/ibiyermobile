@@ -40,7 +40,7 @@ object AdbPairingNotification {
             .setAllowGeneratedReplies(false)
             .build()
         val notification = Notification.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_dsh)
+            .setSmallIcon(R.drawable.ic_stat_ibiyer)
             .setContentTitle(PhoneNotificationMarker.label(AppStrings.get(context, R.string.pairing_title)))
             .setContentText(AppStrings.get(context, R.string.pairing_text))
             .setOngoing(true)
@@ -69,7 +69,7 @@ object AdbPairingNotification {
         context.getSystemService(NotificationManager::class.java).notify(
             NOTIFICATION_ID,
             Notification.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_dsh)
+                .setSmallIcon(R.drawable.ic_stat_ibiyer)
                 .setContentTitle(PhoneNotificationMarker.label(AppStrings.get(context, R.string.pairing_title)))
                 .setContentText(text)
                 .setStyle(Notification.BigTextStyle().bigText(text))

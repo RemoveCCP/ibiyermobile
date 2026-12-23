@@ -396,7 +396,7 @@ class RootConfirmation(
         }
         nm.notify(
             NOTIFY_CONFIRM_ID,
-            builder.setSmallIcon(R.drawable.ic_stat_dsh)
+            builder.setSmallIcon(R.drawable.ic_stat_ibiyer)
                 .setContentTitle(AppStrings.get(app, R.string.root_confirm_notify_title))
                 .setContentText(AppStrings.get(app, R.string.root_confirm_notify_text, client))
                 .setContentIntent(pi)

@@ -69,9 +69,8 @@ OnboardingStep? initialOnboardingStep({
     RuntimePhase.error => !installedCurrent,
     _ => false,
   };
-  final freshWelcome =
-      needsRuntime && !prefs.localDeclined && prefs.setupStep == null && runtimeStepAsks(status) && !prefs.welcomeSeen;
-  if (freshWelcome) return OnboardingStep.welcome;
+  // No old DSH Go welcome/login animation: a fresh install goes straight to
+  // the remaining setup (runtime unpack + Slim/Access/RongsunAI connect).
   // Only a first install (nothing older to upgrade) that was not given up for
   // a remote host.
   if (prefs.setupStep case final resume?

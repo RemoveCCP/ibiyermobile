@@ -98,7 +98,7 @@ class PetOverlayService : Service() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             return Notification.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_dsh)
+                .setSmallIcon(R.drawable.ic_stat_ibiyer)
                 .setContentTitle(AppStrings.APP_NAME)
                 .setContentText(AppStrings.get(context, R.string.pet_running))
                 .setOngoing(true)

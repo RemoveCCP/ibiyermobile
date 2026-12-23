@@ -240,7 +240,7 @@ class _Choose extends StatelessWidget {
           children: [
             OnboardingFact(icon: AppIcons.browser, text: '在浏览器中登录 Rongsunai 账号'),
             OnboardingFact(icon: AppIcons.apiKey, text: '登录后使用账号的 API Key 连接模型'),
-            OnboardingFact(icon: AppIcons.lock, text: 'API Key 只保存在本机引擎凭据库'),
+            OnboardingFact(icon: AppIcons.lock, text: 'API Key 仅保存在本机安全存储'),
           ],
         ),
         const Spacer(flex: 2),

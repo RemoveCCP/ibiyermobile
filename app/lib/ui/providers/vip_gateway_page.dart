@@ -9,6 +9,7 @@ import '../../l10n/l10n.dart';
 import '../../state/models_state.dart';
 import '../../state/providers_state.dart' show customProvidersProvider, protocolLabel;
 import '../../state/read_list_epoch.dart';
+import '../../state/rongsunai_media_state.dart';
 import '../../state/vip_gateway_state.dart';
 import '../settings/settings_widgets.dart';
 import '../shell/page_frame.dart';
@@ -72,6 +73,12 @@ class _VipGatewayPageState extends ConsumerState<VipGatewayPage> {
     try {
       result = await connector.connect(origin: _origin.text, apiKey: _key.text);
       if (!result.credentialConfigured) error = '渠道已写入，但引擎尚未确认 API Key 已保存，请在模型渠道页检查';
+      // Keep the same account key in the app's secure store for the native
+      // RongsunAI image/video client; a storage failure must not undo a
+      // successful chat-gateway connection.
+      try {
+        await saveRongsunaiMediaKey(_key.text);
+      } catch (_) {}
     } on VipGatewayException catch (failure) {
       error = failure.message;
     } catch (_) {
@@ -137,7 +144,7 @@ class _VipGatewayPageState extends ConsumerState<VipGatewayPage> {
               children: [
                 FormFieldBlock(
                   label: 'API Key',
-                  helper: '默认服务 api.rongsunai.com；只保存到当前引擎的凭据库，不写入模型渠道设置',
+                  helper: '默认服务 api.rongsunai.com；仅保存到本机安全存储，不写入模型渠道设置',
                   child: TextField(
                     key: const ValueKey('vip-gateway-key'),
                     controller: _key,

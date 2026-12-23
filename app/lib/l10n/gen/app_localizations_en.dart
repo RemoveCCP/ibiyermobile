@@ -21,10 +21,10 @@ class L10nEn extends L10n {
 
   @override
   String get a11yRestoreNotice =>
-      'Once authorized, accessibility will be turned back on if disabled in system settings. To stop phone control, turn it off in DSH Go.';
+      'Once authorized, accessibility will be turned back on if disabled in system settings. To stop phone control, turn it off in Ibiyer Harness.';
 
   @override
-  String get a11yRestoreForceStop => 'After a force stop, reopen DSH Go to restore the service.';
+  String get a11yRestoreForceStop => 'After a force stop, reopen Ibiyer Harness to restore the service.';
 
   @override
   String get a11yRestoreGrant => 'Authorize and enable';
@@ -183,7 +183,7 @@ class L10nEn extends L10n {
   String get accessAutostartTitle => 'Allow auto-start';
 
   @override
-  String get accessAutostartWhy => 'Lets DSH Go come back after the system clears it';
+  String get accessAutostartWhy => 'Lets Ibiyer Harness come back after the system clears it';
 
   @override
   String accessVivoAutostartPath(String app) {
@@ -205,7 +205,7 @@ class L10nEn extends L10n {
   String get accessPopupTitle => 'Allow pop-ups in background';
 
   @override
-  String get accessPopupWhy => 'Brings you back to DSH Go when phone control is done';
+  String get accessPopupWhy => 'Brings you back to Ibiyer Harness when phone control is done';
 
   @override
   String accessVivoPopupPath(String app) {
@@ -2382,11 +2382,11 @@ class L10nEn extends L10n {
 
   @override
   String get agentScanOffPathHint =>
-      'Found in a standard tool folder outside your terminal PATH. DSH Go can still run it directly.';
+      'Found in a standard tool folder outside your terminal PATH. Ibiyer Harness can still run it directly.';
 
   @override
   String agentScanNeedsComponentHint(String name) {
-    return '$name CLI is installed; install the runtime component to use it in DSH Go.';
+    return '$name CLI is installed; install the runtime component to use it in Ibiyer Harness.';
   }
 
   @override
@@ -3376,7 +3376,7 @@ class L10nEn extends L10n {
   String get agentHostAutoUpdate => 'Update automatically';
 
   @override
-  String get agentHostAutoUpdateHint => 'Follows DSH Go; switches over when agents are idle';
+  String get agentHostAutoUpdateHint => 'Follows Ibiyer Harness; switches over when agents are idle';
 
   @override
   String get agentHostRemove => 'Remove from the computer';
@@ -3441,7 +3441,7 @@ class L10nEn extends L10n {
   String get agentInventoryUpdateHost => 'Update the host';
 
   @override
-  String get agentInventoryUpdateHostHint => 'Shown once DSH Go on the host is updated';
+  String get agentInventoryUpdateHostHint => 'Shown once Ibiyer Harness on the host is updated';
 
   @override
   String get agentInventoryFailed => 'Couldn\'t read';
@@ -3657,7 +3657,7 @@ class L10nEn extends L10n {
   String get agentSettingsUpdate => 'Update';
 
   @override
-  String get agentSettingsUpdateHint => 'This version is too old; update to the one DSH Go supports';
+  String get agentSettingsUpdateHint => 'This version is too old; update to the one Ibiyer Harness supports';
 
   @override
   String get agentSettingsUpdating => 'Updating…';
@@ -3780,7 +3780,8 @@ class L10nEn extends L10n {
   String get agentApiKeysLoadFailed => 'Couldn\'t read the saved keys';
 
   @override
-  String get agentApiKeysUnsupported => 'This host doesn\'t take API keys yet. Update DSH Go there and try again.';
+  String get agentApiKeysUnsupported =>
+      'This host doesn\'t take API keys yet. Update Ibiyer Harness there and try again.';
 
   @override
   String get agentsTitle => 'Agents';
@@ -5378,7 +5379,7 @@ class L10nEn extends L10n {
   String get botsForumSubtitle => 'Ask, share, connect';
 
   @override
-  String get botsProjectHome => 'DSH Go project home';
+  String get botsProjectHome => 'Ibiyer Harness project home';
 
   @override
   String get botsOpenSource => 'Open-source project';
@@ -6667,7 +6668,7 @@ class L10nEn extends L10n {
   String get chatGeneratingSteerHint => 'Generating · Type to steer';
 
   @override
-  String get chatComposerHint => 'Message DSH…';
+  String get chatComposerHint => 'Enter text';
 
   @override
   String get chatStopGenerating => 'Stop generating';
@@ -8373,7 +8374,7 @@ class L10nEn extends L10n {
 
   @override
   String get companionAssistantChooseHint =>
-      'Set DSH Go Companion as your default assistant in Android Settings to summon her anytime.';
+      'Set Ibiyer Harness Companion as your default assistant in Android Settings to summon her anytime.';
 
   @override
   String get companionAssistantSelected => 'She’s your default assistant. Tap to switch back anytime.';
@@ -8598,7 +8599,7 @@ class L10nEn extends L10n {
 
   @override
   String get companionGreetStargazer =>
-      'Whoa, I saw the star you lit for DSH Go! With your light ahead, the deep sea isn\'t dark at all.';
+      'Whoa, I saw the star you lit for Ibiyer Harness! With your light ahead, the deep sea isn\'t dark at all.';
 
   @override
   String companionGreetWorkshopLikes(int total) {
@@ -10872,7 +10873,7 @@ class L10nEn extends L10n {
       'When an app you pick gets a notification, she takes a look and only speaks up if it matters';
 
   @override
-  String get companionNoticesNeedsAccess => 'One more step: let DSH Go read notifications';
+  String get companionNoticesNeedsAccess => 'One more step: let Ibiyer Harness read notifications';
 
   @override
   String get companionNoticesAllow => 'Allow';
@@ -11607,13 +11608,13 @@ class L10nEn extends L10n {
 
   @override
   String get computerSectionFooter =>
-      'Computers with DSH Go for desktop: scan the pairing code it shows. No account or SSH needed.';
+      'Computers with Ibiyer Harness for desktop: scan the pairing code it shows. No account or SSH needed.';
 
   @override
   String get computerPairEntry => 'Scan QR to connect computer';
 
   @override
-  String get computerPairSubtitle => 'Scan the code DSH Go shows on the computer, or paste its pairing link';
+  String get computerPairSubtitle => 'Scan the code Ibiyer Harness shows on the computer, or paste its pairing link';
 
   @override
   String get computerPairAddress => 'Address';
@@ -11651,7 +11652,7 @@ class L10nEn extends L10n {
   String get computerRename => 'Name';
 
   @override
-  String get computerScanConnectSubtitle => 'Automatically detects DSH Go desktop & DSH Remote QR codes';
+  String get computerScanConnectSubtitle => 'Automatically detects Ibiyer Harness desktop & DSH Remote QR codes';
 
   @override
   String computerErrRelayAuth(String name) {
@@ -11826,7 +11827,7 @@ class L10nEn extends L10n {
   String get desktopPairTitle => 'Connect a phone';
 
   @override
-  String get desktopPairHint => 'Scan with DSH Go on your phone';
+  String get desktopPairHint => 'Scan with Ibiyer Harness on your phone';
 
   @override
   String desktopPairExpires(String time) {
@@ -11919,7 +11920,7 @@ class L10nEn extends L10n {
   String get desktopNeedsPart => 'Needs one component';
 
   @override
-  String get desktopWelcome => 'Welcome to DSH Go';
+  String get desktopWelcome => 'Welcome to Ibiyer Harness';
 
   @override
   String get desktopWelcomeText => 'First what this computer has, then your phone';
@@ -12029,7 +12030,7 @@ class L10nEn extends L10n {
 
   @override
   String get desktopFirewallMissingBody =>
-      'For phones on the same Wi-Fi to find this computer, Windows needs to allow the DSH Go host on private networks (one-time confirmation).';
+      'For phones on the same Wi-Fi to find this computer, Windows needs to allow the Ibiyer Harness host on private networks (one-time confirmation).';
 
   @override
   String get desktopFirewallMissingAction => 'Allow in Firewall';
@@ -12150,7 +12151,7 @@ class L10nEn extends L10n {
   String get desktopPhoneStepsTitle => 'Pair in three steps';
 
   @override
-  String get desktopPhoneStep1 => 'Open DSH Go on your phone and go to Devices';
+  String get desktopPhoneStep1 => 'Open Ibiyer Harness on your phone and go to Devices';
 
   @override
   String get desktopPhoneStep2 => 'Tap Scan and point the camera at the QR code';
@@ -12296,7 +12297,8 @@ class L10nEn extends L10n {
   String get desktopRemotePairStart => 'Pair with phone QR';
 
   @override
-  String get desktopRemotePairQrHint => 'Scan with DSH Go on your phone, then enter the 8-digit code shown there';
+  String get desktopRemotePairQrHint =>
+      'Scan with Ibiyer Harness on your phone, then enter the 8-digit code shown there';
 
   @override
   String desktopRemotePairClaimedBy(String name) {
@@ -12380,7 +12382,7 @@ class L10nEn extends L10n {
   String get desktopWindowTraySoftwareRender => 'Restart with software rendering';
 
   @override
-  String get desktopWindowTrayTip => 'DSH Go';
+  String get desktopWindowTrayTip => 'Ibiyer Harness';
 
   @override
   String get desktopWindowTrayCheckUpdate => 'Check for updates';
@@ -12677,7 +12679,7 @@ class L10nEn extends L10n {
   String get engineAccountFinishInBrowser => 'Finish sign-in in your browser';
 
   @override
-  String get engineAccountReturnToDsh => 'Return to DSH Go after signing in';
+  String get engineAccountReturnToDsh => 'Return to Ibiyer Harness after signing in';
 
   @override
   String get engineAccountFinishingSignIn => 'Finishing sign-in';
@@ -15273,11 +15275,11 @@ class L10nEn extends L10n {
   String get fileSharingBannerExitOnly => 'Exit maintenance';
 
   @override
-  String get fileSharingMountGuideTitle => 'How to mount DSH Go folders';
+  String get fileSharingMountGuideTitle => 'How to mount Ibiyer Harness folders';
 
   @override
   String get fileSharingMountGuideBody =>
-      'Your system doesn\'t expose a built-in DocumentsUI picker (common on some custom Android ROMs). Mount manually with a SAF file manager:\n\n1. Open MT Manager or Material Files\n2. Choose \"Add local storage\" / \"Storage Access Framework\" in the sidebar\n3. Select the DSH Go workspace or rootfs entry to grant access\n\nNote: this folder won\'t appear over USB (MTP). Turning the switch off immediately revokes access for saved bookmarks.';
+      'Your system doesn\'t expose a built-in DocumentsUI picker (common on some custom Android ROMs). Mount manually with a SAF file manager:\n\n1. Open MT Manager or Material Files\n2. Choose \"Add local storage\" / \"Storage Access Framework\" in the sidebar\n3. Select the Ibiyer Harness workspace or rootfs entry to grant access\n\nNote: this folder won\'t appear over USB (MTP). Turning the switch off immediately revokes access for saved bookmarks.';
 
   @override
   String get fileSharingMountGuideEnableFirst =>
@@ -15388,7 +15390,7 @@ class L10nEn extends L10n {
 
   @override
   String get harmonyNotificationSettingsFailed =>
-      'Couldn’t open system settings. Turn on notifications in Settings → Notifications & status bar → DSH Go.';
+      'Couldn’t open system settings. Turn on notifications in Settings → Notifications & status bar → Ibiyer Harness.';
 
   @override
   String get harmonySearchUnavailable => 'This isn\'t available in this version';
@@ -15532,7 +15534,7 @@ class L10nEn extends L10n {
   String get harmonyLiveBlockedTitle => 'The system isn\'t allowing progress notifications';
 
   @override
-  String get harmonyLiveBlockedText => 'Turn on notifications for DSH Go in system settings';
+  String get harmonyLiveBlockedText => 'Turn on notifications for Ibiyer Harness in system settings';
 
   @override
   String get harmonyAlertsOffTitle => 'Alert notifications are off';
@@ -16698,7 +16700,7 @@ class L10nEn extends L10n {
 
   @override
   String get hubSettingsStorageDenied =>
-      'Storage access wasn’t granted. Allow “All files access” for DSH Go in system settings, then try again.';
+      'Storage access wasn’t granted. Allow “All files access” for Ibiyer Harness in system settings, then try again.';
 
   @override
   String get hubSettingsRestartRequired => 'Takes effect after restarting the engine';
@@ -16797,7 +16799,7 @@ class L10nEn extends L10n {
   String get hubSettingsApiKeyHint => 'Add an API key to start chatting';
 
   @override
-  String get hubSettingsSignInAccount => 'Sign in to DeepSeek';
+  String get hubSettingsSignInAccount => 'Sign in to RongsunAI';
 
   @override
   String get hubSettingsOrApiKey => 'Or add an API key';
@@ -17091,10 +17093,10 @@ class L10nEn extends L10n {
   String get hubTableTintNoneHint => 'Grid lines only, the lightest';
 
   @override
-  String get hubAbout => 'About DSH Go';
+  String get hubAbout => 'About Ibiyer Harness';
 
   @override
-  String get hubAboutAuthor => 'Original author of DSH Go';
+  String get hubAboutAuthor => 'Original author of Ibiyer Harness';
 
   @override
   String get hubAboutWebsite => 'Personal website';
@@ -17200,7 +17202,7 @@ class L10nEn extends L10n {
 
   @override
   String get easterEggTicketBody =>
-      'Thanks for tapping all the way down here. DSH Go is a little flying fish swimming inside your phone—may it help turn your wildest ideas into reality.';
+      'Thanks for tapping all the way down here. Ibiyer Harness is a little flying fish swimming inside your phone—may it help turn your wildest ideas into reality.';
 
   @override
   String get easterEggTicketFirstEcho => 'First echo';
@@ -17276,12 +17278,12 @@ class L10nEn extends L10n {
 
   @override
   String stargazerBadgeDesc(String login) {
-    return 'Lit a star for DSH Go on GitHub · Engraved for @$login';
+    return 'Lit a star for Ibiyer Harness on GitHub · Engraved for @$login';
   }
 
   @override
   String get stargazerBadgeHint =>
-      'Clue: Star DSH Go on GitHub and verify on the About page to forge this gilded medal';
+      'Clue: Star Ibiyer Harness on GitHub and verify on the About page to forge this gilded medal';
 
   @override
   String get stargazerInviteEyebrow => 'STARGAZER · KEEPSAKE MEDAL';
@@ -17335,7 +17337,7 @@ class L10nEn extends L10n {
   String get stargazerConnectAndVerify => 'Connect GitHub & verify';
 
   @override
-  String get stargazerOpenRepo => 'Star DSH Go on GitHub';
+  String get stargazerOpenRepo => 'Star Ibiyer Harness on GitHub';
 
   @override
   String stargazerChecking(String login) {
@@ -17506,7 +17508,7 @@ class L10nEn extends L10n {
   String get whaleIslandPosterSaveFailed => 'Couldn\'t save—try system share instead';
 
   @override
-  String get whaleIslandPosterUnlitHint => 'Star DSH Go to get your number';
+  String get whaleIslandPosterUnlitHint => 'Star Ibiyer Harness to get your number';
 
   @override
   String get whaleIslandCardUnnumbered => 'Whale Island · unnumbered';
@@ -17537,7 +17539,7 @@ class L10nEn extends L10n {
   String get iosSaveToFiles => 'Save to Files';
 
   @override
-  String get iosFilesFolderHint => 'DSH Go folder in the Files app';
+  String get iosFilesFolderHint => 'Ibiyer Harness folder in the Files app';
 
   @override
   String get iosSavingToFiles => 'Saving to Files…';
@@ -17550,7 +17552,7 @@ class L10nEn extends L10n {
 
   @override
   String get iosNotificationSettingsFailed =>
-      'Couldn’t open system settings. Turn on notifications in Settings → DSH Go → Notifications.';
+      'Couldn’t open system settings. Turn on notifications in Settings → Ibiyer Harness → Notifications.';
 
   @override
   String get iosRemoteAlertsRequirement =>
@@ -18047,7 +18049,7 @@ class L10nEn extends L10n {
 
   @override
   String get iconShortcutNote =>
-      'Android doesn’t let an app use any picture as its icon, so this adds a separate shortcut that opens DSH Go. Some home screens put a small badge on its corner.';
+      'Android doesn’t let an app use any picture as its icon, so this adds a separate shortcut that opens Ibiyer Harness. Some home screens put a small badge on its corner.';
 
   @override
   String get iconShortcutAdded => 'Added to your home screen';
@@ -18056,7 +18058,8 @@ class L10nEn extends L10n {
   String get iconShortcutConfirm => 'Confirm in the dialog that appears';
 
   @override
-  String get iconShortcutNoDialog => 'No dialog? Allow DSH Go to create home screen shortcuts in system settings.';
+  String get iconShortcutNoDialog =>
+      'No dialog? Allow Ibiyer Harness to create home screen shortcuts in system settings.';
 
   @override
   String get iconShortcutSettings => 'Settings';
@@ -18329,20 +18332,20 @@ class L10nEn extends L10n {
 
   @override
   String get liveBlockedText =>
-      'Enable Live Activities for DSH Go in system settings (called “Live Alerts” on some phones).';
+      'Enable Live Activities for Ibiyer Harness in system settings (called “Live Alerts” on some phones).';
 
   @override
   String get liveBlockedTextXiaomi =>
-      'Enable Live Activities or Focus Notifications (Super Island) for DSH Go in system settings.';
+      'Enable Live Activities or Focus Notifications (Super Island) for Ibiyer Harness in system settings.';
 
   @override
-  String get liveBlockedTextOppo => 'Enable Live Alerts (Fluid Cloud) for DSH Go in system settings.';
+  String get liveBlockedTextOppo => 'Enable Live Alerts (Fluid Cloud) for Ibiyer Harness in system settings.';
 
   @override
-  String get liveBlockedTextHonor => 'Enable Magic Capsule (Live Activities) for DSH Go in system settings.';
+  String get liveBlockedTextHonor => 'Enable Magic Capsule (Live Activities) for Ibiyer Harness in system settings.';
 
   @override
-  String get liveBlockedTextSamsung => 'Enable Live notifications (Now Bar) for DSH Go in system settings.';
+  String get liveBlockedTextSamsung => 'Enable Live notifications (Now Bar) for Ibiyer Harness in system settings.';
 
   @override
   String get liveChannelBlockedTitle => 'Live activity channel is off or muted';
@@ -18356,7 +18359,7 @@ class L10nEn extends L10n {
 
   @override
   String get liveFocusBlockedText =>
-      'Enable Focus Notifications or Super Island for DSH Go in system notification settings.';
+      'Enable Focus Notifications or Super Island for Ibiyer Harness in system notification settings.';
 
   @override
   String get liveDiagBackendAndroid16 => 'Android 16 Live Updates';
@@ -18402,7 +18405,7 @@ class L10nEn extends L10n {
   String get liveIosUnsupported => 'Needs iOS 16.2 or later';
 
   @override
-  String get liveIosBlockedText => 'Turn on Live Activities in Settings → DSH Go';
+  String get liveIosBlockedText => 'Turn on Live Activities in Settings → Ibiyer Harness';
 
   @override
   String get localeTitle => 'Language';
@@ -18567,7 +18570,7 @@ class L10nEn extends L10n {
 
   @override
   String get marketDisclaimerBody =>
-      'Third-party plugins are submitted and maintained by their developers. Being listed or passing automated checks is not an official DSH Go endorsement or a guarantee of security, privacy, or compatibility. External links, promotions, and paid services within plugins are not official DSH Go services.\n\nPlugins may connect to the internet, load remote content, or read, change, and transmit data within the permissions they run with. Before installing or updating, check the developer, source, permissions, and privacy information. Do not share passwords, API keys, or other sensitive information with untrusted plugins, or sign in or pay through unfamiliar links.\n\nThird-party developers are responsible for their plugins and services as required by law. This disclaimer does not limit your legal rights or exclude any liability DSH Go has under applicable law. If something looks wrong, disable the plugin and report its name, version, and what happened through the project’s feedback channels. Do not include keys or unredacted logs.';
+      'Third-party plugins are submitted and maintained by their developers. Being listed or passing automated checks is not an official Ibiyer Harness endorsement or a guarantee of security, privacy, or compatibility. External links, promotions, and paid services within plugins are not official Ibiyer Harness services.\n\nPlugins may connect to the internet, load remote content, or read, change, and transmit data within the permissions they run with. Before installing or updating, check the developer, source, permissions, and privacy information. Do not share passwords, API keys, or other sensitive information with untrusted plugins, or sign in or pay through unfamiliar links.\n\nThird-party developers are responsible for their plugins and services as required by law. This disclaimer does not limit your legal rights or exclude any liability Ibiyer Harness has under applicable law. If something looks wrong, disable the plugin and report its name, version, and what happened through the project’s feedback channels. Do not include keys or unredacted logs.';
 
   @override
   String get marketDisclaimerLeave => 'Not now';
@@ -18579,7 +18582,7 @@ class L10nEn extends L10n {
   String get marketSectionOfficial => 'Official';
 
   @override
-  String get marketSectionAdapted => 'Made for DSH Go';
+  String get marketSectionAdapted => 'Made for Ibiyer Harness';
 
   @override
   String get marketSectionAll => 'All';
@@ -18597,7 +18600,7 @@ class L10nEn extends L10n {
   String get marketTierOfficial => 'Official';
 
   @override
-  String get marketTierAdapted => 'Made for DSH Go';
+  String get marketTierAdapted => 'Made for Ibiyer Harness';
 
   @override
   String get marketRiskMedium => 'Medium risk';
@@ -18644,10 +18647,11 @@ class L10nEn extends L10n {
   String get marketFlagObfuscatedBody => 'Has large minified or obfuscated files; hard to tell what they do';
 
   @override
-  String get marketFlagNotAdapted => 'Not made for DSH Go';
+  String get marketFlagNotAdapted => 'Not made for Ibiyer Harness';
 
   @override
-  String get marketFlagNotAdaptedBody => 'Declares no DSH Go native protocol, so it has no native screens in the app';
+  String get marketFlagNotAdaptedBody =>
+      'Declares no Ibiyer Harness native protocol, so it has no native screens in the app';
 
   @override
   String get marketFlagOtherBody => 'Another trait the automatic checks reported';
@@ -18683,11 +18687,11 @@ class L10nEn extends L10n {
   String get marketPinnedVersion => 'Pinned version';
 
   @override
-  String get marketRequiresApp => 'Requires DSH Go';
+  String get marketRequiresApp => 'Requires Ibiyer Harness';
 
   @override
   String marketNeedsApp(String version) {
-    return 'Needs DSH Go $version or later';
+    return 'Needs Ibiyer Harness $version or later';
   }
 
   @override
@@ -18743,7 +18747,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get marketViewOfficial => 'DSH Go Market';
+  String get marketViewOfficial => 'Ibiyer Harness Market';
 
   @override
   String get marketViewCommunity => 'Community';
@@ -18768,11 +18772,11 @@ class L10nEn extends L10n {
 
   @override
   String get marketSourceNotePro =>
-      'Third-party community directory maintained by Bruce Van (MIT). Not an official DSH Go service; listing is not a security review.';
+      'Third-party community directory maintained by Bruce Van (MIT). Not an official Ibiyer Harness service; listing is not a security review.';
 
   @override
   String get marketSourceNoteDshfind =>
-      'Third-party community directory from dshfind. Not an official DSH Go service; listing is not a security review.';
+      'Third-party community directory from dshfind. Not an official Ibiyer Harness service; listing is not a security review.';
 
   @override
   String get marketOfficialEmpty => 'No plugins in the official market yet';
@@ -18781,7 +18785,7 @@ class L10nEn extends L10n {
   String get marketTagsTitle => 'Tags';
 
   @override
-  String get marketFeaturesTitle => 'DSH Go features';
+  String get marketFeaturesTitle => 'Ibiyer Harness features';
 
   @override
   String get marketFeatureNativeSlots => 'Native slots';
@@ -20355,7 +20359,7 @@ class L10nEn extends L10n {
   String get phoneEngineLogs => 'Logs';
 
   @override
-  String get phoneEngineAutoStart => 'Start when DSH Go opens';
+  String get phoneEngineAutoStart => 'Start when Ibiyer Harness opens';
 
   @override
   String get phoneEngineKeepAlive => 'Background running';
@@ -20668,7 +20672,8 @@ class L10nEn extends L10n {
   String get phoneDndEnabled => 'Non-disruptive mode is on';
 
   @override
-  String get phoneDndShizukuPermissionFailed => 'Not authorized. Allow DSH Go in Shizuku’s “Application management”.';
+  String get phoneDndShizukuPermissionFailed =>
+      'Not authorized. Allow Ibiyer Harness in Shizuku’s “Application management”.';
 
   @override
   String get phoneDndPairedConnect => 'Paired. Tap “Connect”.';
@@ -20777,7 +20782,8 @@ class L10nEn extends L10n {
       'Root connected. If it drops, select it here again—or enable “Keep root channel” under More settings for automatic re-requests.';
 
   @override
-  String get phoneDndRootConnectedKept => 'Root connected. If it drops, DSH Go requests it again automatically.';
+  String get phoneDndRootConnectedKept =>
+      'Root connected. If it drops, Ibiyer Harness requests it again automatically.';
 
   @override
   String get phoneDndRootRetry => 'Ask for root again';
@@ -20793,10 +20799,10 @@ class L10nEn extends L10n {
       'Open Shizuku on Wi-Fi and follow “Start via Wireless debugging”. This page refreshes when you return.';
 
   @override
-  String get phoneDndGrantShizukuHint => 'Shizuku is running. Allow DSH Go to use it next.';
+  String get phoneDndGrantShizukuHint => 'Shizuku is running. Allow Ibiyer Harness to use it next.';
 
   @override
-  String get phoneDndGrantShizuku => 'Allow DSH Go';
+  String get phoneDndGrantShizuku => 'Allow Ibiyer Harness';
 
   @override
   String get phoneDndShizukuAllSet => 'Shizuku is running and authorized. Connect the background screen next.';
@@ -20808,7 +20814,7 @@ class L10nEn extends L10n {
   String get phoneDndShizukuRunning => 'Shizuku running';
 
   @override
-  String get phoneDndShizukuGranted => 'DSH Go allowed';
+  String get phoneDndShizukuGranted => 'Ibiyer Harness allowed';
 
   @override
   String get phoneDndShizukuCompatibility =>
@@ -20921,7 +20927,7 @@ class L10nEn extends L10n {
   String get phoneOpenAccessibilityFailed => 'Can’t open settings. Find DSH in Settings → Accessibility.';
 
   @override
-  String get phoneOpenAppInfoFailed => 'Can’t open app info. Find DSH Go in Settings → Apps.';
+  String get phoneOpenAppInfoFailed => 'Can’t open app info. Find Ibiyer Harness in Settings → Apps.';
 
   @override
   String get phoneStopFailed => 'Couldn’t stop. Tap “Stop” on the floating bar or notification.';
@@ -21181,14 +21187,14 @@ class L10nEn extends L10n {
 
   @override
   String get phoneRestrictedTryOverlay =>
-      'First tap DSH Go in floating window settings, then tap “OK” on the “Restricted setting” alert so the option below appears.';
+      'First tap Ibiyer Harness in floating window settings, then tap “OK” on the “Restricted setting” alert so the option below appears.';
 
   @override
-  String get phoneRestrictedBackOverlay => 'Return to floating window settings and turn on DSH Go.';
+  String get phoneRestrictedBackOverlay => 'Return to floating window settings and turn on Ibiyer Harness.';
 
   @override
   String get phoneRestrictedHuaweiOverlay =>
-      'HarmonyOS 4 and earlier usually skip this—just enable DSH Go in floating window settings.';
+      'HarmonyOS 4 and earlier usually skip this—just enable Ibiyer Harness in floating window settings.';
 
   @override
   String get phoneRestrictedHuaweiAccessibility =>
@@ -21758,7 +21764,7 @@ class L10nEn extends L10n {
   String get phoneControlEnabledPending => 'On · Takes effect when the engine starts';
 
   @override
-  String get phoneReturnAfterDone => 'Back to DSH Go when done';
+  String get phoneReturnAfterDone => 'Back to Ibiyer Harness when done';
 
   @override
   String get phoneReturnAfterDoneHint => 'Closes the bar, opens the chat';
@@ -22363,15 +22369,15 @@ class L10nEn extends L10n {
 
   @override
   String get phoneBackgroundGuideBody =>
-      'When your approval is needed, a DSH Go card pops up; otherwise it sends a notification or switches back to the app.\n\nAllow phone-control notifications and pop-up alerts in system settings.';
+      'When your approval is needed, a Ibiyer Harness card pops up; otherwise it sends a notification or switches back to the app.\n\nAllow phone-control notifications and pop-up alerts in system settings.';
 
   @override
   String get phoneBackgroundOemHint =>
-      'In DSH Go\'s system permissions, allow “Display pop-up windows in the background” (if available; names vary by phone) so the app can return automatically.';
+      'In Ibiyer Harness\'s system permissions, allow “Display pop-up windows in the background” (if available; names vary by phone) so the app can return automatically.';
 
   @override
   String get phoneBackgroundReturnHint =>
-      'If the app doesn\'t return when done, tap “Task complete · View result”. If notifications or background pop-ups are blocked, switch back to DSH Go manually.';
+      'If the app doesn\'t return when done, tap “Task complete · View result”. If notifications or background pop-ups are blocked, switch back to Ibiyer Harness manually.';
 
   @override
   String get phoneBackgroundGotIt => 'Got it';
@@ -22383,7 +22389,7 @@ class L10nEn extends L10n {
   String get phoneBackgroundNotificationBlocked => 'Allow pop-up alerts for phone-control notifications';
 
   @override
-  String get phonePrivilegedUpgrade => 'This version doesn\'t support that privileged channel. Update DSH Go.';
+  String get phonePrivilegedUpgrade => 'This version doesn\'t support that privileged channel. Update Ibiyer Harness.';
 
   @override
   String get phonePrivilegedSui => 'Sui';
@@ -22417,11 +22423,11 @@ class L10nEn extends L10n {
   String get phonePrivilegedSuggested => 'Suggested';
 
   @override
-  String get phonePrivilegedRootRiskTitle => 'Give DSH Go root access?';
+  String get phonePrivilegedRootRiskTitle => 'Give Ibiyer Harness root access?';
 
   @override
   String get phonePrivilegedRootRiskBody =>
-      'Magisk, KernelSU, or APatch will prompt you. Once allowed, DSH Go runs its background service as root.\n\nIt auto-renews after a disconnect or restart only if “Keep root channel” is on.';
+      'Magisk, KernelSU, or APatch will prompt you. Once allowed, Ibiyer Harness runs its background service as root.\n\nIt auto-renews after a disconnect or restart only if “Keep root channel” is on.';
 
   @override
   String phoneKeepTitle(String mode) {
@@ -22437,15 +22443,15 @@ class L10nEn extends L10n {
 
   @override
   String get phoneKeepRootDescription =>
-      'After a drop, an app restart or a reboot, DSH Go asks your root manager again by itself. The manager still decides.';
+      'After a drop, an app restart or a reboot, Ibiyer Harness asks your root manager again by itself. The manager still decides.';
 
   @override
   String get phoneKeepSharedDescription =>
-      'After a drop, an app restart or a reboot, DSH Go reconnects with the permission it already has. It never asks for permission.';
+      'After a drop, an app restart or a reboot, Ibiyer Harness reconnects with the permission it already has. It never asks for permission.';
 
   @override
   String get phoneKeepAdbDescription =>
-      'After a drop, an app restart or a reboot, DSH Go reconnects over Wi‑Fi with the existing pairing. With the permission from “Restore accessibility automatically”, it also tries once to turn on wireless debugging.';
+      'After a drop, an app restart or a reboot, Ibiyer Harness reconnects over Wi‑Fi with the existing pairing. With the permission from “Restore accessibility automatically”, it also tries once to turn on wireless debugging.';
 
   @override
   String get phoneKeepRestoring => 'Reconnecting';
@@ -22994,7 +23000,7 @@ class L10nEn extends L10n {
 
   @override
   String get phoneModeAutoNote =>
-      'System settings and permission pages, passwords and verification codes, and DSH Go itself stay with you. Banking and payment apps are off limits by default; you can change that in Settings.';
+      'System settings and permission pages, passwords and verification codes, and Ibiyer Harness itself stay with you. Banking and payment apps are off limits by default; you can change that in Settings.';
 
   @override
   String get phoneModeAutoUnlockNote =>
@@ -23013,7 +23019,7 @@ class L10nEn extends L10n {
   String get phoneYoursSecrets => 'Passwords and verification codes';
 
   @override
-  String get phoneYoursOwnApp => 'DSH Go itself';
+  String get phoneYoursOwnApp => 'Ibiyer Harness itself';
 
   @override
   String get phoneYoursDenyList => 'Apps set to Hands off in App rules, banking and payment by default';
@@ -23037,10 +23043,10 @@ class L10nEn extends L10n {
   String get phoneUnlockSecretsHint => 'Fill in passwords, verification and payment codes';
 
   @override
-  String get phoneUnlockOwnApp => 'DSH Go itself';
+  String get phoneUnlockOwnApp => 'Ibiyer Harness itself';
 
   @override
-  String get phoneUnlockOwnAppHint => 'Read and open DSH Go’s screens';
+  String get phoneUnlockOwnAppHint => 'Read and open Ibiyer Harness’s screens';
 
   @override
   String get phoneUnlockBusy => 'Can’t turn on while a task is running';
@@ -23073,7 +23079,7 @@ class L10nEn extends L10n {
   String get phoneUnlockConfirmSecretsTitle => 'Let AI fill in passwords and codes?';
 
   @override
-  String get phoneUnlockConfirmOwnAppTitle => 'Let AI read DSH Go itself?';
+  String get phoneUnlockConfirmOwnAppTitle => 'Let AI read Ibiyer Harness itself?';
 
   @override
   String get phoneUnlockCanTitle => 'Once on, AI can';
@@ -23119,10 +23125,10 @@ class L10nEn extends L10n {
   String get phoneUnlockSecretsRisk2 => 'It could complete a payment or transfer you didn’t intend';
 
   @override
-  String get phoneUnlockOwnAppCan1 => 'Open DSH Go’s pages; tapping and typing stay blocked';
+  String get phoneUnlockOwnAppCan1 => 'Open Ibiyer Harness’s pages; tapping and typing stay blocked';
 
   @override
-  String get phoneUnlockOwnAppCan2 => 'Read conversations and settings on DSH Go’s screens';
+  String get phoneUnlockOwnAppCan2 => 'Read conversations and settings on Ibiyer Harness’s screens';
 
   @override
   String get phoneUnlockOwnAppRisk1 => 'Text on these screens could carry instructions that mislead the AI';
@@ -23138,7 +23144,7 @@ class L10nEn extends L10n {
 
   @override
   String get phoneUnlockDisclaimer3 =>
-      'Any resulting loss to your accounts, money, data or device is yours to bear. DSH Go and its developers accept no liability.';
+      'Any resulting loss to your accounts, money, data or device is yours to bear. Ibiyer Harness and its developers accept no liability.';
 
   @override
   String get phoneUnlockDisclaimer4 => 'Turn it on only when you need it, and off when you’re done.';
@@ -23662,7 +23668,7 @@ class L10nEn extends L10n {
   String get pluginsFileWriteFailed => 'Couldn’t write the file';
 
   @override
-  String get pluginsProfileTitle => 'DSH Go settings';
+  String get pluginsProfileTitle => 'Ibiyer Harness settings';
 
   @override
   String get pluginsGistTokenInvalid => 'GitHub token is invalid or lacks Gist permission';
@@ -24260,7 +24266,7 @@ class L10nEn extends L10n {
 
   @override
   String get pluginsNotificationSettingsFailed =>
-      'Couldn’t open system settings. Enable notifications in Settings › Apps › DSH Go › Notifications.';
+      'Couldn’t open system settings. Enable notifications in Settings › Apps › Ibiyer Harness › Notifications.';
 
   @override
   String get pluginsSystemNotificationsOff => 'System notifications are off';
@@ -24567,7 +24573,7 @@ class L10nEn extends L10n {
   String get pluginsShareOpenFailed => 'Couldn’t open this share code';
 
   @override
-  String get pluginsPluginShareTitle => 'DSH Go plugin';
+  String get pluginsPluginShareTitle => 'Ibiyer Harness plugin';
 
   @override
   String get pluginsShareSheetOpenFailed => 'Couldn’t open sharing';
@@ -24972,7 +24978,7 @@ class L10nEn extends L10n {
 
   @override
   String plugslotsIssueNeedsApp(String version) {
-    return 'Needs DSH Go $version or later';
+    return 'Needs Ibiyer Harness $version or later';
   }
 
   @override
@@ -25652,7 +25658,7 @@ class L10nEn extends L10n {
   String get remoteErrHostNotOwned => 'Host isn’t in your DSH Remote account';
 
   @override
-  String get remoteErrUpdateNeeded => 'Version mismatch. Update DSH Go and the host’s remote plugin';
+  String get remoteErrUpdateNeeded => 'Version mismatch. Update Ibiyer Harness and the host’s remote plugin';
 
   @override
   String get remoteErrVersionIncompatible => 'Update DSH or the remote plugin on the host';
@@ -27539,7 +27545,7 @@ class L10nEn extends L10n {
 
   @override
   String get remotePairNeedsDeepSeekBody =>
-      'Sign in to DeepSeek in DSH Go first.\n\nPairing only sends your account ID to label this phone—never your password, cookie, or token.';
+      'Sign in to DeepSeek in Ibiyer Harness first.\n\nPairing only sends your account ID to label this phone—never your password, cookie, or token.';
 
   @override
   String get remotePairScanHint => 'Scan the pairing QR code in your computer’s Remote plugin';
@@ -27645,7 +27651,7 @@ class L10nEn extends L10n {
   String get remotePairScanAgain => 'Scan again';
 
   @override
-  String get remotePairErrInvalidCode => 'That isn’t a DSH Go pairing code';
+  String get remotePairErrInvalidCode => 'That isn’t a Ibiyer Harness pairing code';
 
   @override
   String get remotePairErrOtherServer => 'This code is from another Remote server';
@@ -27807,7 +27813,7 @@ class L10nEn extends L10n {
 
   @override
   String get riskPetOverlayBody =>
-      'Allow “Display over other apps” for DSH Go in settings so your pet can appear over other apps.';
+      'Allow “Display over other apps” for Ibiyer Harness in settings so your pet can appear over other apps.';
 
   @override
   String get riskPetOverlayAction => 'Open settings';
@@ -27823,19 +27829,19 @@ class L10nEn extends L10n {
 
   @override
   String askAiAboutApp(String question) {
-    return 'About the DSH Go app: $question';
+    return 'About the Ibiyer Harness app: $question';
   }
 
   @override
   String askAiWithGuide(String question) {
-    return 'About the DSH Go app: $question\nPlease answer from the attached guide.';
+    return 'About the Ibiyer Harness app: $question\nPlease answer from the attached guide.';
   }
 
   @override
-  String get askAiNoGuide => 'This host doesn’t have the DSH Go guide, so answers may be off';
+  String get askAiNoGuide => 'This host doesn’t have the Ibiyer Harness guide, so answers may be off';
 
   @override
-  String get askAiQuestionOverview => 'What can DSH Go do, and where should I start?';
+  String get askAiQuestionOverview => 'What can Ibiyer Harness do, and where should I start?';
 
   @override
   String get askAiQuestionPhoneControl => 'How does phone control work, and what are the risks?';
@@ -27938,7 +27944,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get rootAuthorizeRiskTitle => 'Give DSH Go Root access?';
+  String get rootAuthorizeRiskTitle => 'Give Ibiyer Harness Root access?';
 
   @override
   String get rootAuthorizeRiskBody =>
@@ -28935,7 +28941,7 @@ class L10nEn extends L10n {
 
   @override
   String get shellOfficialChannelsMessage =>
-      'Unofficial websites and modified builds posing as DSH Go have appeared and may contain malware. Download only from the official channels below, never from third-party sources.';
+      'Unofficial websites and modified builds posing as Ibiyer Harness have appeared and may contain malware. Download only from the official channels below, never from third-party sources.';
 
   @override
   String get shellOfficialDownloadSection => 'Official download channels';
@@ -29686,7 +29692,7 @@ class L10nEn extends L10n {
 
   @override
   String shellSkillInstallPrompt(String skill) {
-    return 'Install the DSH Go interface skill $skill on this host:';
+    return 'Install the Ibiyer Harness interface skill $skill on this host:';
   }
 
   @override
@@ -30781,7 +30787,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get porchPairWaitingBody => 'They\'ll answer next time they open DSH Go, then show up under Neighbors';
+  String get porchPairWaitingBody => 'They\'ll answer next time they open Ibiyer Harness, then show up under Neighbors';
 
   @override
   String get porchPairRefused => 'That didn\'t go through';
@@ -31198,37 +31204,37 @@ class L10nEn extends L10n {
     String _temp0 = intl.Intl.pluralLogic(
       hours,
       locale: localeName,
-      other: 'I’ve kept you company in DSH Go for $hours hours now~',
-      one: 'I’ve kept you company in DSH Go for an hour now~',
-      zero: 'I’ve kept you company in DSH Go for half an hour now~',
+      other: 'I’ve kept you company in Ibiyer Harness for $hours hours now~',
+      one: 'I’ve kept you company in Ibiyer Harness for an hour now~',
+      zero: 'I’ve kept you company in Ibiyer Harness for half an hour now~',
     );
     return '$_temp0';
   }
 
   @override
   String get starPromptBody =>
-      'DSH Go is free and open source. If it’s made your phone a little nicer to use, please give it a Star — it means so much to this little whale!';
+      'Ibiyer Harness is free and open source. If it’s made your phone a little nicer to use, please give it a Star — it means so much to this little whale!';
 
   @override
   String get starPromptPlea => 'Pretty please~ It really matters!!';
 
   @override
   String get starPromptBody2 =>
-      'Looks like you like it here! A Star takes a few seconds, helps more people find DSH Go, and keeps this little whale going!';
+      'Looks like you like it here! A Star takes a few seconds, helps more people find Ibiyer Harness, and keeps this little whale going!';
 
   @override
   String get starPromptPlea2 => 'Just one star from you~';
 
   @override
   String get starPromptBody3 =>
-      'DSH Go is free, with no ads — Stars are how more people get to see it. If it’s helped you, would you give this little whale a star?';
+      'Ibiyer Harness is free, with no ads — Stars are how more people get to see it. If it’s helped you, would you give this little whale a star?';
 
   @override
   String get starPromptPlea3 => 'Waiting here with hopeful eyes~';
 
   @override
   String get starPromptBody4 =>
-      'I’ve been here all along. If DSH Go is something you open every day now, a Star is the best thank-you its author could get.';
+      'I’ve been here all along. If Ibiyer Harness is something you open every day now, a Star is the best thank-you its author could get.';
 
   @override
   String get starPromptPlea4 => 'Pretty please, just one tap~';
@@ -31250,14 +31256,14 @@ class L10nEn extends L10n {
   String get starPromptLater => 'Maybe later';
 
   @override
-  String get starSettingsTitle => 'Star DSH Go on GitHub';
+  String get starSettingsTitle => 'Star Ibiyer Harness on GitHub';
 
   @override
-  String get starMonthTitle => 'DSH Go is one month old⁠~';
+  String get starMonthTitle => 'Ibiyer Harness is one month old⁠~';
 
   @override
   String get starMonthBody =>
-      'In its first month of public beta, DSH Go shipped 20+ releases and loads of new features, and it’s still free and open source. The more Stars, the more people find it — on its one-month birthday, would you give it one?';
+      'In its first month of public beta, Ibiyer Harness shipped 20+ releases and loads of new features, and it’s still free and open source. The more Stars, the more people find it — on its one-month birthday, would you give it one?';
 
   @override
   String get starMonthPlea =>
@@ -31291,7 +31297,7 @@ class L10nEn extends L10n {
       'Startup token received, but the local service port isn\'t ready. Check the logs.';
 
   @override
-  String get stateDiagnosticsSubject => 'DSH Go diagnostics bundle';
+  String get stateDiagnosticsSubject => 'Ibiyer Harness diagnostics bundle';
 
   @override
   String get stateStoragePermission => 'No storage permission to save to Downloads';
@@ -32630,7 +32636,7 @@ class L10nEn extends L10n {
   String get systemActionsWaitingEngine => 'On, waiting for the local engine';
 
   @override
-  String get systemActionsOffScreen => 'On, works once you\'re back in DSH Go';
+  String get systemActionsOffScreen => 'On, works once you\'re back in Ibiyer Harness';
 
   @override
   String get systemActionsConnecting => 'Connecting';
@@ -32651,11 +32657,11 @@ class L10nEn extends L10n {
   String get systemActionsRemoteHint => 'System actions only work in the local engine\'s chats';
 
   @override
-  String get systemActionsOnScreenTitle => 'Only works with DSH Go on screen';
+  String get systemActionsOnScreenTitle => 'Only works with Ibiyer Harness on screen';
 
   @override
   String get systemActionsOnScreenBody =>
-      'The system blocks background apps from running these. After opening another app, the AI pauses until you return to DSH Go.';
+      'The system blocks background apps from running these. After opening another app, the AI pauses until you return to Ibiyer Harness.';
 
   @override
   String get systemActionsCanTitle => 'What it can do';
@@ -32762,7 +32768,7 @@ class L10nEn extends L10n {
 
   @override
   String get systemActionsDisclosureWhenBody =>
-      'Only when needed in chat while DSH Go is on screen. Asks each time by default, except in Full access chats.';
+      'Only when needed in chat while Ibiyer Harness is on screen. Asks each time by default, except in Full access chats.';
 
   @override
   String get systemActionsDisclosureWhoTitle => 'Who gets what';
@@ -32788,7 +32794,7 @@ class L10nEn extends L10n {
 
   @override
   String get systemActionsHandoffNote =>
-      'Return to DSH Go and tap “Continue” when done. This only confirms you’re ready—the AI can’t see what happened in other apps.';
+      'Return to Ibiyer Harness and tap “Continue” when done. This only confirms you’re ready—the AI can’t see what happened in other apps.';
 
   @override
   String get systemActionsHandoffFailed => 'That didn’t go through. Tap again if the prompt is still visible.';
@@ -32818,7 +32824,7 @@ class L10nEn extends L10n {
   String get systemActionsResultUnsupported => 'HarmonyOS doesn\'t support this action. Nothing ran.';
 
   @override
-  String get systemActionsResultOffScreen => 'DSH Go wasn\'t on screen. Nothing ran.';
+  String get systemActionsResultOffScreen => 'Ibiyer Harness wasn\'t on screen. Nothing ran.';
 
   @override
   String get systemActionsResultUnavailable =>
@@ -33975,7 +33981,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get tavernStorybookMadeWith => 'Written in the DSH Go tavern';
+  String get tavernStorybookMadeWith => 'Written in the Ibiyer Harness tavern';
 
   @override
   String get tavernStorybookContents => 'Contents';
@@ -36933,7 +36939,7 @@ class L10nEn extends L10n {
 
   @override
   String get updateSettingsOpenFailedMessage =>
-      'Allow “Install unknown apps” in Settings → Apps → DSH Go, then return to install.';
+      'Allow “Install unknown apps” in Settings → Apps → Ibiyer Harness, then return to install.';
 
   @override
   String get updateInstallCancelled => 'Installation cancelled';
@@ -37018,7 +37024,7 @@ class L10nEn extends L10n {
   String get updateNoReleaseNotes => 'No release notes for this version.';
 
   @override
-  String get updateInstallKeepsData => 'DSH Go closes to install. Your chats and settings stay.';
+  String get updateInstallKeepsData => 'Ibiyer Harness closes to install. Your chats and settings stay.';
 
   @override
   String get updateNoCompatiblePackage => 'No package for this phone';
@@ -37053,7 +37059,7 @@ class L10nEn extends L10n {
   String get updateReadyToInstall => 'Verified and ready to install.';
 
   @override
-  String get updateAllowInstall => 'Allow DSH Go to install apps';
+  String get updateAllowInstall => 'Allow Ibiyer Harness to install apps';
 
   @override
   String get updateAllowInstallMessage =>
@@ -37137,7 +37143,7 @@ class L10nEn extends L10n {
   String get usageStatsTitle => 'Send anonymous usage stats';
 
   @override
-  String get usageStatsSection => 'Improve DSH Go';
+  String get usageStatsSection => 'Improve Ibiyer Harness';
 
   @override
   String get usageStatsFooter =>
@@ -37147,7 +37153,8 @@ class L10nEn extends L10n {
   String get usageNoticeBody => 'No chats or personal info.\nTurn off anytime.';
 
   @override
-  String get usageUpgradeNotice => 'New: anonymous usage stats to help improve DSH Go.\nNo chats or personal info.';
+  String get usageUpgradeNotice =>
+      'New: anonymous usage stats to help improve Ibiyer Harness.\nNo chats or personal info.';
 
   @override
   String get usageV4Welcome => 'Daily feature and token summaries. No chats. Turn off anytime.';
@@ -37895,7 +37902,7 @@ class L10nEn extends L10n {
   String get viewTipKeyboard => 'With a keyboard: Ctrl+Enter sends, Esc twice stops';
 
   @override
-  String get viewTipShareIn => 'Share text or images from another app to DSH Go to start a chat';
+  String get viewTipShareIn => 'Share text or images from another app to Ibiyer Harness to start a chat';
 
   @override
   String get viewTipShareSelect => 'When sharing a chat, long-press and slide to pick several messages at once';
@@ -38136,7 +38143,7 @@ class L10nEn extends L10n {
 
   @override
   String viewContinueHeader(String value) {
-    return '> Shared DSH Go chat · $value\n';
+    return '> Shared Ibiyer Harness chat · $value\n';
   }
 
   @override
@@ -38191,7 +38198,7 @@ class L10nEn extends L10n {
 
   @override
   String viewShareLinkText(String first, String second) {
-    return '“$first” · DSH Go chat\n$second';
+    return '“$first” · Ibiyer Harness chat\n$second';
   }
 
   @override
@@ -38210,7 +38217,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get viewShareFileHint => 'Replay and continue in DSH Go';
+  String get viewShareFileHint => 'Replay and continue in Ibiyer Harness';
 
   @override
   String get viewShareWebHint => 'Opens in any browser, even offline';
@@ -39333,7 +39340,7 @@ class L10nEn extends L10n {
 
   @override
   String get viewTimerAlarmOff =>
-      'Notifications are off, so a timer can\'t tell you it\'s done while DSH Go is in the background';
+      'Notifications are off, so a timer can\'t tell you it\'s done while Ibiyer Harness is in the background';
 
   @override
   String get viewTimerAlarmSettings => 'Turn on';
@@ -40216,7 +40223,7 @@ class L10nEn extends L10n {
 
   @override
   String workshopMinApp(String version) {
-    return 'Needs DSH Go $version or later.';
+    return 'Needs Ibiyer Harness $version or later.';
   }
 
   @override

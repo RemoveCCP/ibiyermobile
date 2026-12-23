@@ -167,7 +167,7 @@ class SkydiveProjectionService : Service() {
             Notification.Builder(this)
         }
         val notification = builder
-            .setSmallIcon(R.drawable.ic_stat_dsh)
+            .setSmallIcon(R.drawable.ic_stat_ibiyer)
             .setContentTitle(if (includeMic) "Skydive 正在采集主屏与实时语音" else "Skydive 正在采集主屏画面")
             .setContentText("实时视觉控屏试验进行中，熄屏或停止后自动结束")
             .setOngoing(true)

@@ -408,7 +408,7 @@ class SystemActions(private val app: Context) : SystemApi {
         } else {
             @Suppress("DEPRECATION") Notification.Builder(app)
         }
-        return b.setSmallIcon(R.drawable.ic_stat_dsh)
+        return b.setSmallIcon(R.drawable.ic_stat_ibiyer)
     }
 
     companion object {

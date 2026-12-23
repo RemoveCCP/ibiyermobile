@@ -82,6 +82,7 @@ export 'src/terminal_api.dart';
 export 'src/timeline_api.dart';
 export 'src/transcript.dart';
 export 'src/vip_gateway_api.dart';
+export 'src/rongsunai_media_api.dart';
 export 'src/workspace_api.dart';
 export 'src/workspace_upload.dart';
 export 'src/workspaces_api.dart';
